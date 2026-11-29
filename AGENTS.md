@@ -364,3 +364,20 @@
 - Diferenciar requisitos obrigatórios, decisões aprovadas e sugestões.
 - Evitar explicações teóricas extensas e informações repetidas.
 
+## 7. Definition of Done
+
+Uma tarefa somente pode ser considerada concluída quando:
+
+- [ ] O escopo e os critérios de aceitação foram atendidos.
+- [ ] As regras de negócio e invariantes foram preservadas.
+- [ ] O código respeita as decisões arquiteturais e convenções.
+- [ ] A verificação estática de tipos passou.
+- [ ] Os testes relevantes foram implementados e executados.
+- [ ] Nenhuma regressão conhecida foi introduzida.
+- [ ] Não existem alterações desnecessárias fora do escopo.
+- [ ] Nenhum segredo ou dado sensível foi exposto.
+- [ ] As decisões técnicas aprovadas foram documentadas.
+- [ ] O progresso foi atualizado no ROADMAP.md.
+- [ ] Limitações, riscos e pendências foram comunicados.
+
+Não marcar tarefas como concluídas quando critérios obrigatórios não puderem ser verificados. Registrar o motivo e o estado real da implementação.
