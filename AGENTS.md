@@ -200,3 +200,47 @@
 - Registrar decisões aprovadas, justificativas, alternativas, trade-offs e limitações no ARCHITECTURE.md, incluindo versões, Money, idempotência, canonicalização, OPENING, reversões, BRL, erros, locks, transações, Inbox/Outbox e retry.
 - Preservar os requisitos de contratos, observabilidade e testes obrigatórios do README; não substituir PostgreSQL e SQS por mocks nos testes de integração.
 
+
+## 4. Guardrails
+
+### Scope and Simplicity
+
+- Implementar somente o escopo da tarefa solicitada.
+- Priorizar requisitos obrigatórios sobre funcionalidades opcionais.
+- Evitar overengineering, abstrações prematuras e complexidade desnecessária.
+- Não duplicar regras de negócio.
+- Não realizar refatorações fora do escopo sem aprovação.
+- Não utilizar soluções temporárias que comprometam as invariantes do sistema.
+
+### Decision Making
+
+- Respeitar as decisões aprovadas no ARCHITECTURE.md.
+- Não inventar requisitos ou assumir regras de negócio ambíguas.
+- Apresentar alternativas, vantagens, desvantagens e recomendação para decisões relevantes.
+- Solicitar aprovação antes de alterar arquitetura, stack, dependências, regras de negócio ou contratos públicos.
+- Tomar decisões locais de implementação sem aprovação quando respeitarem os padrões estabelecidos.
+
+### Code Integrity
+
+- Preservar alterações existentes realizadas pelo desenvolvedor.
+- Não remover funcionalidades ou testes para contornar falhas.
+- Não enfraquecer validações, constraints ou tipagem para fazer testes passarem.
+- Não ocultar erros, limitações ou requisitos não atendidos.
+- Não afirmar que código funciona sem executar as validações disponíveis.
+- Consultar documentação oficial quando houver dúvidas sobre APIs, versões ou comportamento das tecnologias.
+
+### Security
+
+- Não versionar credenciais, tokens ou dados sensíveis.
+- Não registrar payloads financeiros completos ou dados sensíveis em logs.
+- Não utilizar serviços AWS reais no ambiente local ou nos testes.
+- Não executar operações destrutivas sem autorização.
+
+### Version Control
+
+- Produzir alterações pequenas, coesas e revisáveis.
+- Utilizar Conventional Commits.
+- Escrever mensagens de commit em inglês.
+- Não executar commits, pushes ou alterações de branches sem autorização.
+- Nunca enviar alterações ao repositório original do desafio.
+
