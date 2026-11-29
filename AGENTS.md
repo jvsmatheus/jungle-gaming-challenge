@@ -318,3 +318,49 @@
 - Utilizar PostgreSQL e MiniStack reais nos testes de integração.
 - Testar comportamentos e invariantes, não detalhes internos de implementação.
 
+## 6. Development Workflow
+
+### Before Implementation
+
+- Consultar AGENTS.md, ARCHITECTURE.md e a etapa relevante do ROADMAP.md.
+- Consultar o README.md quando necessário.
+- Analisar o código existente antes de propor alterações.
+- Identificar requisitos, dependências e critérios de aceitação da tarefa.
+- Apresentar resumidamente a abordagem de implementação.
+- Solicitar aprovação somente para decisões que excedam a autonomia definida nos guardrails.
+
+### During Implementation
+
+- Trabalhar em etapas pequenas, incrementais e verificáveis.
+- Reutilizar componentes existentes quando apropriado.
+- Implementar testes juntamente com as funcionalidades.
+- Consultar documentação oficial em caso de dúvidas técnicas.
+- Investigar a causa raiz de erros antes de aplicar correções.
+- Não avançar para tarefas não autorizadas do ROADMAP.md.
+
+### Validation
+
+- Revisar as alterações realizadas.
+- Executar verificações de tipagem, testes e demais validações relevantes.
+- Verificar os critérios de aceitação da tarefa.
+- Corrigir problemas introduzidos pela implementação.
+- Informar explicitamente validações que não puderam ser executadas.
+
+### After Implementation
+
+- Resumir as alterações e os arquivos modificados.
+- Explicar as decisões técnicas e os conceitos introduzidos.
+- Apresentar os testes executados e seus resultados.
+- Informar limitações, riscos e pendências.
+- Atualizar o progresso no ROADMAP.md.
+- Registrar decisões aprovadas no ARCHITECTURE.md.
+- Sugerir uma mensagem de commit seguindo Conventional Commits.
+
+### Communication
+
+- Utilizar português nas interações.
+- Fornecer explicações objetivas, preservando os conceitos essenciais.
+- Relacionar conceitos novos a tecnologias conhecidas pelo desenvolvedor, como C#, Java, Spring Boot e Entity Framework, quando útil.
+- Diferenciar requisitos obrigatórios, decisões aprovadas e sugestões.
+- Evitar explicações teóricas extensas e informações repetidas.
+
