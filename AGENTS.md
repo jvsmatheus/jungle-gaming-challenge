@@ -244,3 +244,77 @@
 - Não executar commits, pushes ou alterações de branches sem autorização.
 - Nunca enviar alterações ao repositório original do desafio.
 
+## 5. Coding Standards
+
+### Naming Conventions
+
+- Escrever código e identificadores em inglês.
+- Escrever comentários, documentação e explicações em português.
+- Utilizar PascalCase para classes, interfaces, enums e tipos.
+- Utilizar camelCase para métodos, propriedades e variáveis.
+- Utilizar UPPER_SNAKE_CASE para constantes e códigos de falha.
+- Utilizar kebab-case para arquivos e diretórios.
+- Utilizar snake_case para tabelas e colunas do PostgreSQL.
+- Preferir nomes descritivos a abreviações.
+
+### Design Principles
+
+- Aplicar SOLID, KISS, DRY e YAGNI pragmaticamente.
+- Priorizar legibilidade sobre concisão excessiva.
+- Manter classes e métodos com responsabilidades bem definidas.
+- Preferir composição a herança, quando apropriado.
+- Evitar abstrações sem necessidade concreta.
+- Evitar magic numbers e strings que representem regras de negócio.
+
+### Domain Modeling
+
+- Encapsular estado e regras de negócio nas entidades e value objects.
+- Utilizar construtores privados ou protegidos e factories estáticas.
+- Separar criação de entidades da reidratação.
+- Não expor setters públicos que permitam violar invariantes.
+- Representar transições de estado por métodos explícitos.
+- Manter o domínio independente de frameworks e persistência.
+
+### Application and Infrastructure
+
+- Manter controllers e consumers responsáveis apenas pela entrada, validação e delegação aos casos de uso.
+- Centralizar a orquestração nos casos de uso.
+- Não implementar regras financeiras em controllers ou repositories.
+- Utilizar injeção de dependências.
+- Utilizar abstrações nas fronteiras entre aplicação e infraestrutura.
+- Evitar dependências circulares entre módulos.
+- Respeitar a estrutura definida no ARCHITECTURE.md.
+
+### Error Handling
+
+- Utilizar erros tipados e códigos estáveis.
+- Não capturar exceções sem tratamento adequado.
+- Não utilizar exceções genéricas para representar erros de domínio conhecidos.
+- Centralizar o mapeamento de erros para os contratos de saída.
+- Preservar informações necessárias ao diagnóstico interno.
+
+### Async Programming
+
+- Utilizar async/await para operações assíncronas.
+- Não ignorar promises rejeitadas.
+- Não executar operações concorrentes quando existir dependência entre elas.
+- Não compartilhar contextos transacionais entre operações concorrentes.
+
+### Comments
+
+- Preferir código autoexplicativo.
+- Comentar decisões não óbvias e restrições técnicas relevantes.
+- Não adicionar comentários que apenas descrevam o código.
+- Manter comentários existentes atualizados.
+
+### Testing
+
+- Utilizar bun:test.
+- Separar testes unitários, de integração e concorrência.
+- Utilizar nomes que descrevam o comportamento esperado.
+- Organizar testes seguindo Arrange, Act, Assert.
+- Evitar dependência da ordem de execução dos testes.
+- Garantir isolamento dos dados de teste.
+- Utilizar PostgreSQL e MiniStack reais nos testes de integração.
+- Testar comportamentos e invariantes, não detalhes internos de implementação.
+
