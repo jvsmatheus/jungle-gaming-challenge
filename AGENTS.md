@@ -1,0 +1,202 @@
+# AGENTS.md
+
+## 1. Project Context
+
+- Desenvolver um processador financeiro distribuído de transações de apostas de múltiplos provedores.
+- Gerenciar wallets, transações financeiras, ledger auditável e eventos de integração.
+- Reutilizar os mesmos casos de uso para HTTP e SQS.
+- Garantir integridade diante de concorrência, duplicidade, entrega fora de ordem e falhas.
+- Não implementar jogos, probabilidades, cálculo de prêmios ou funcionalidades externas ao escopo financeiro.
+- Priorizar requisitos obrigatórios sobre diferenciais opcionais, na ordem: correção financeira, concorrência, idempotência, mensageria e recuperação, arquitetura, testes, observabilidade e documentação.
+
+### Sources of Truth
+
+- README.md: requisitos oficiais; prevalece em caso de conflito.
+- AGENTS.md: instruções de desenvolvimento.
+- ARCHITECTURE.md: decisões aprovadas, justificativas, alternativas e limitações.
+- ROADMAP.md: etapas, critérios de aceitação e progresso.
+- Consultar o README para detalhes não consolidados aqui.
+
+## 2. Technology Stack
+
+| Tecnologia | Versão |
+|---|---|
+| Bun (runtime, package manager, test runner) | 1.4.5 |
+| TypeScript | strict mode |
+| NestJS | 12.6.3 |
+| PostgreSQL | 18.7 |
+| MikroORM | 7.2.x |
+| AWS SDK | v3 (@aws-sdk/client-sqs) |
+| MiniStack | 1.5.x |
+| Decimal.js | versão estável a definir |
+| Docker Compose | ambiente local |
+
+- Validar compatibilidade no setup; fixar versões exatas pendentes.
+- Não substituir tecnologias ou adicionar dependências sem justificativa e aprovação.
+- Manter domínio independente do NestJS e ORM.
+- Utilizar bibliotecas compatíveis com Bun e migrations versionadas e reversíveis.
+
+### Type Safety
+
+- Manter strict: true; não desabilitar verificações para contornar erros.
+- Não utilizar any sem justificativa.
+- Validar dados externos em runtime; tipagem estática não substitui validação.
+- Executar tsc --noEmit e testes antes de concluir tarefas.
+
+### Dependency Management and Reproducibility
+
+- Usar exclusivamente Bun para dependências e testes; declarar bun@1.4.5 em packageManager.
+- Versionar package.json e bun.lock sincronizados; não editar lockfile manualmente.
+- Usar bun install --frozen-lockfile em Docker e CI.
+- Fixar versões de imagens Docker; evitar latest e versões pré-release.
+- Priorizar maturidade e compatibilidade; alinhar pacotes interdependentes.
+- Não atualizar dependências sem necessidade justificada.
+- Não versionar node_modules.
+
+### Environment Configuration
+
+- Externalizar endpoints, credenciais, conexões e parâmetros operacionais por variáveis de ambiente.
+- Validar configurações na inicialização.
+- Versionar .env.example sem segredos; não versionar .env real.
+
+## 3. Domain Rules and Invariants
+
+### Money and Currency
+
+- Encapsular Decimal.js exclusivamente em Money, imutável; operações retornam novas instâncias.
+- Nunca representar dinheiro com number, float ou double, inclusive em conversões.
+- Receber strings decimais e serializar com duas casas; rejeitar NaN, Infinity, notação científica, strings vazias, entradas negativas e mais de duas casas decimais.
+- Permitir zero e valores negativos internos necessários à aritmética.
+- Persistir em NUMERIC; reidratar sem conversão para number.
+- Definir limites de precisão e escala coerentes com o banco; não arredondar silenciosamente entradas inválidas.
+- Validar ISO-4217 e impedir aritmética entre moedas distintas.
+- Restringir operações a BRL na aplicação, centralizando a validação; manter domínio e persistência multi-moeda.
+- Exigir correspondência de moeda entre operação, wallet e referência; testar conflitos. Não implementar câmbio.
+
+### Wallet and Ledger
+
+- Wallet é Aggregate Root; unicidade por (playerId, currency), saldo nunca negativo.
+- Permitir saldo inicial zero; versão inicial 1, incrementada somente por alterações posteriores de saldo.
+- Toda movimentação possui um lançamento correspondente e vice-versa; no máximo um lançamento por transação e wallet.
+- Ledger imutável, inclusive no banco; nunca atualizar ou excluir lançamentos.
+- Validar balanceBefore +/- money = balanceAfter.
+- Reconciliar saldo materializado com ledger; sinalizar divergências na resposta, logs e métricas, sem correção silenciosa.
+- Não gerar ledger, incrementar versão ou emitir WalletBalanceChanged sem alteração de saldo.
+- Usar construtores private/protected e factories explícitas; rehydrate reconstrói estado persistido sem revalidar transições.
+
+### WagerTransaction
+
+| Kind | Efeito | Referência |
+|---|---|---|
+| OPENING | Crédito inicial | Proibida |
+| BET | Débito | Não exigida |
+| WIN | Crédito | BET opcional |
+| LOSS | Nenhum | Não exigida |
+| REFUND | Crédito | BET obrigatória |
+| ROLLBACK | Inverso | BET, WIN ou REFUND obrigatória |
+
+- Exigir valor positivo em BET, WIN, REFUND e ROLLBACK; rejeitar zero com failureCode estável.
+- LOSS aceita valores não negativos e não altera saldo, versão ou ledger.
+- Rejeitar BET ou reversão que produziria saldo negativo, com códigos distintos.
+- REJECTED e FAILED não movimentam dinheiro.
+
+### Opening Identity
+
+- Gerar OPENING apenas no caso de uso de criação de wallet com saldo positivo; persistir wallet, OPENING e CREDIT atomicamente.
+- Saldo inicial zero não gera OPENING ou ledger.
+- Proibir submissão direta de OPENING ou providerId INTERNAL via HTTP/SQS.
+- Reservar INTERNAL para operações internas; usar UUID como ID interno e opening:{walletId} como externalTransactionId e idempotencyKey.
+- Gerar hash a partir dos dados de negócio da abertura; permitir ausência de roundId/gameId exclusivamente em OPENING.
+- Proibir referências de/para OPENING.
+- Garantir no máximo uma OPENING por wallet via índice único parcial; criação duplicada de wallet retorna conflito.
+
+### Transaction Lifecycle and References
+
+- PENDING: aceita, ainda não aplicada; PENDING_REFERENCE: aguardando referência.
+- PROCESSED, REJECTED e FAILED são terminais; proibir novas transições e preservar resultados/códigos.
+- Definir transições explícitas; não afirmar persistência sem confirmação.
+- Resolver referências por (providerId, referenceExternalTransactionId); exigir mesmo provider, player, wallet, moeda e rodada.
+- WIN sem referência é permitido; se informada, exigir BET PROCESSED e aplicar regras gerais.
+- Exigir referência PROCESSED em operações dependentes; aguardar referências ausentes ou pendentes em PENDING_REFERENCE.
+- Rejeitar incompatibilidades definitivas imediatamente, inclusive referências REJECTED/FAILED.
+- Reprocessar via worker agendado com TTL e backoff; após expiração, rejeitar e emitir evento, distinguindo ausência de timeout de processamento.
+- Exigir valores iguais somente em REFUND/ROLLBACK; proibir reversões parciais.
+- Permitir no máximo uma reversão direta PROCESSED por referência, independentemente do tipo; garantir no schema.
+- Permitir ROLLBACK de REFUND, mas não de ROLLBACK.
+- Reversões REJECTED/FAILED não contam; rollback de REFUND não restaura direito de reverter o BET original.
+
+### Idempotency and Result Snapshot
+
+- Usar WagerTransaction como registro persistente de idempotência, sem tabela adicional.
+- Exigir Idempotency-Key em HTTP e idempotencyKey em SQS.
+- Garantir unicidade por (providerId, idempotencyKey) e (providerId, externalTransactionId); IDs/chaves iguais entre provedores são permitidos.
+- Mesma chave e payload no mesmo provider: replay; mesma chave com payload diferente ou mesma identidade externa com outra chave: conflito HTTP 409.
+- Reservar identidades atomicamente via INSERT ON CONFLICT DO NOTHING RETURNING; distinguir conflitos consultando ambas as identidades, sem escolher arbitrariamente registros distintos.
+- Não gerar nova transação ou movimentação por replay/conflito.
+- Persistir snapshot de resultado de negócio na WagerTransaction, independente do contrato HTTP.
+- Retornar estado persistido enquanto pendente; consolidar snapshot imutável ao atingir estado terminal.
+- Preservar saldo observado no processamento original, sem consultar saldo atual para compor replay; sinalizar idempotentReplay.
+
+### Payload Canonicalization
+
+- Validar contrato antes de calcular SHA-256 sobre JSON canônico; ordenar propriedades recursivamente.
+- Incluir exclusivamente providerId, externalTransactionId, playerId, walletId, roundId, gameId, kind, money.amount, money.currency e referenceExternalTransactionId.
+- Serializar dinheiro com duas casas; normalizar campos UUID válidos para minúsculas e opcionais ausentes para null.
+- Preservar identificadores externos; validar enums e moedas estritamente; não corrigir entradas inválidas por normalização.
+- Excluir idempotencyKey, messageId, correlationId, occurredAt, IDs internos gerados e metadados de transporte.
+- Usar o mesmo algoritmo em HTTP e SQS.
+
+### Failure Codes
+
+- Centralizar FailureCode (REJECTED/FAILED) e ErrorCode (contrato, conflitos, recursos inexistentes e infraestrutura) em enums distintos, UPPER_SNAKE_CASE.
+- Exigir failureCode em REJECTED e FAILED; não atribuir código terminal a pendências nem alterá-lo após estado terminal.
+- Distinguir INSUFFICIENT_FUNDS de REVERSAL_INSUFFICIENT_FUNDS.
+- Diferenciar falhas transitórias, permanentes e rejeições de negócio; não expor exceções internas nem usar mensagens como códigos.
+- WALLET_NOT_FOUND e UNSUPPORTED_CURRENCY são ErrorCodes; não criar transações apenas para erros de contrato/conflitos.
+- Consultar catálogo e mapeamento HTTP no ARCHITECTURE.md.
+
+### Distributed Consistency and Transaction Management
+
+- Usar READ COMMITTED, pessimistic locking por walletId e constraints PostgreSQL; garantir correção com três ou mais instâncias.
+- Bloquear wallet antes de ler saldo para decisões financeiras; manter lock até commit/rollback.
+- Permitir paralelismo de wallets distintas; não usar locks globais, memória local como garantia, FIFO como garantia exclusiva ou read-calculate-update desprotegido.
+- Aplicar unicidade, imutabilidade e não negatividade no schema.
+- Delimitar transações no caso de uso com Unit of Work e EntityManager.transactional(); compartilhar contexto transacional entre repositórios, sem transações independentes ou Identity Map compartilhado entre operações concorrentes.
+- Persistir WagerTransaction, Wallet, Ledger, Inbox (quando aplicável) e Outbox atomicamente.
+- Confirmar rejeições e pendências de negócio sem movimentar saldo; rollback em falhas de atomicidade.
+- Manter transações financeiras curtas e ordem consistente de locks; não executar chamadas externas, ACK ou espera de backoff dentro delas.
+- Tratar deadlock/lock timeout como transitórios; rollback e retry integral com nova unidade de trabalho e dados atualizados; medir contenção e retries.
+
+### Inbox and Outbox
+
+- Inbox persistente por (consumerName, messageId), com payloadHash; ACK somente após commit.
+- Reutilizar caso de uso HTTP; suportar redelivery, DLQ e graceful shutdown (concluir mensagens em andamento ou devolver visibilidade).
+- ACK após persistir PROCESSED, REJECTED, PENDING_REFERENCE ou confirmar replay válido; falhas transitórias permitem reentrega, permanentes seguem DLQ.
+- Outbox transacional: registrar eventos junto às alterações, publicar somente após commit financeiro.
+- Coordenar publishers com SELECT FOR UPDATE SKIP LOCKED, lotes pequenos, ordenação determinística, somente eventos pendentes elegíveis.
+- Aplicar timeout nas chamadas SQS; marcar publicado apenas após confirmação; não adquirir locks financeiros durante publicação.
+- Preservar eventId em retries; admitir duplicatas, recuperar eventos após falhas e nunca descartar eventos confirmados.
+- Eventos: WagerTransactionProcessed (inclusive LOSS), WagerTransactionRejected, WalletBalanceChanged (somente mudança efetiva), WagerTransactionPendingReference.
+- Usar classe abstrata IntegrationEvent e subclasses por evento; envelope versionado com MoneyProps, não Money.
+
+### Retry and Backoff
+
+- Políticas independentes com exponential backoff e Full Jitter; externalizar parâmetros, persistir estado de retry dos workers e não repetir rejeições terminais.
+
+| Política | Inicial | Máximo | Limite |
+|---|---|---|---|
+| SQL | 100ms | 1s | 3 tentativas totais |
+| SQS | 2s | 60s | 5 recebimentos |
+| Referências | 1s | 60s | TTL 15min |
+| Outbox | 1s | 60s | Sem descarte |
+
+- Lock timeout 2s; visibility timeout inicial 30s (estender quando necessário); long polling 20s.
+- Workers com intervalo de 1s; lote Outbox de até 10 eventos.
+- Após retries SQL: HTTP 503, SQS redelivery ou reagendamento do worker, conforme origem.
+- Registrar logs/métricas de falhas, tentativas esgotadas e outbox lag.
+
+### Architecture Documentation
+
+- Registrar decisões aprovadas, justificativas, alternativas, trade-offs e limitações no ARCHITECTURE.md, incluindo versões, Money, idempotência, canonicalização, OPENING, reversões, BRL, erros, locks, transações, Inbox/Outbox e retry.
+- Preservar os requisitos de contratos, observabilidade e testes obrigatórios do README; não substituir PostgreSQL e SQS por mocks nos testes de integração.
+
