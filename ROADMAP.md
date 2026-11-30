@@ -16,7 +16,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 
 | Fase | Status | Concluídas |
 |---|---|---|
-| 01 — Setup | PENDING | 0/4 |
+| 01 — Setup | IN_PROGRESS | 1/4 |
 | 02 — Domínio | PENDING | 0/4 |
 | 03 — Persistência | PENDING | 0/4 |
 | 04 — Carteiras | PENDING | 0/2 |
@@ -28,14 +28,14 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 0/33 tarefas. Próxima: TASK-01.01.
-Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; implementação ainda não iniciada.
+Total: 1/33 tarefas. Próxima: TASK-01.02.
+Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
 
 Referências: README §§4, 5; ARCHITECTURE §§1–2, 10; AGENTS §2.
 
-- [ ] **TASK-01.01 — Bootstrap (P0)** — Configurar Bun 1.4.5, NestJS, TypeScript strict, scripts de execução, typecheck e bun:test. Validar inicialização, decorators e injeção de dependências. Fixar versões compatíveis e versionar lockfile.
+- [x] **TASK-01.01 — Bootstrap (P0)** — Configurar Bun 1.4.5, NestJS, TypeScript strict, scripts de execução, typecheck e bun:test. Validar inicialização, decorators e injeção de dependências. Fixar versões compatíveis e versionar lockfile.
 - [ ] **TASK-01.02 — Infraestrutura local (P0)** — Depende de 01.01. Configurar Docker Compose, PostgreSQL, MiniStack, variáveis validadas, .env.example, volumes, usuários de aplicação/migrations e imagens fixadas. Validar conectividade e inicialização reproduzível.
 - [ ] **TASK-01.03 — Validação de integrações (P0)** — Depende de 01.02. Confirmar compatibilidade MikroORM, driver PostgreSQL, AWS SDK, Decimal.js e cliente Prometheus com Bun; validar operações básicas, transação, precisão NUMERIC e mensageria FIFO/DLQ no emulador. Documentar incompatibilidades antes de trocar versões.
 - [ ] **TASK-01.04 — Base modular (P0)** — Depende de 01.03. Estabelecer estrutura de módulos, composição de dependências e configuração de testes isolados. Critério: aplicação executável e typecheck/testes básicos passando.
@@ -125,4 +125,4 @@ Somente após os obrigatórios, mediante autorização: teste de carga com bun r
 
 ## Registro de execução
 
-Nenhuma validação de implementação executada até o momento. As versões pendentes e a compatibilidade do ambiente serão verificadas na fase 01. Manter este registro atualizado com evidências por tarefa e impedimentos.
+TASK-01.01 — DONE: Bun 1.4.5 confirmado, bun.lock gerado, instalação congelada bem-sucedida, typecheck sem erros e teste de inicialização/injeção passou (1/1). Docker e integrações serão validados nas próximas tarefas.
