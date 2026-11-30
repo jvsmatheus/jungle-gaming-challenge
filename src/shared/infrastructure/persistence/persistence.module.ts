@@ -5,14 +5,15 @@ import { MikroOrmUnitOfWork } from "./unit-of-work";
 export const UNIT_OF_WORK = Symbol("UNIT_OF_WORK");
 
 @Injectable()
-class DatabaseLifecycle implements OnApplicationShutdown {
+export class DatabaseLifecycle implements OnApplicationShutdown {
   private readonly orm = createOrm();
+  async check(): Promise<void> { await (await this.orm).em.fork({ signal: AbortSignal.timeout(2000) }).execute("select 1"); }
   async unitOfWork() { return new MikroOrmUnitOfWork((await this.orm).em); }
   async onApplicationShutdown() { await (await this.orm).close(true); }
 }
 
 @Module({
   providers: [DatabaseLifecycle, { provide: UNIT_OF_WORK, inject: [DatabaseLifecycle], useFactory: (db: DatabaseLifecycle) => db.unitOfWork() }],
-  exports: [UNIT_OF_WORK],
+  exports: [UNIT_OF_WORK, DatabaseLifecycle],
 })
 export class PersistenceModule {}

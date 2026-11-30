@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Headers, Inject, Post, Req, Res, UseFilters, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Headers, Inject, Logger, Post, Req, Res, UseFilters, UseGuards } from "@nestjs/common";
 import { GetWager } from "../application/queries";
 import { ProcessWager } from "../application/process-wager";
 import { WagerTransactionStatus } from "../domain/wager-transaction";
@@ -19,6 +19,7 @@ export function wagerHttpStatus(status: WagerTransactionStatus): number {
 @UseGuards(AuthGuard)
 @UseFilters(ApplicationExceptionFilter)
 export class WagerController {
+  private readonly logger = new Logger(WagerController.name);
   constructor(@Inject(ProcessWager) private readonly processWager: ProcessWager, @Inject(GetWager) private readonly getWager: GetWager) {}
 
   @Get(":transactionId")
@@ -31,7 +32,10 @@ export class WagerController {
     @Req() request: { headers: Record<string, unknown>; correlationId?: string },
     @Res({ passthrough: true }) response: { status(code: number): unknown },
   ) {
-    const result = await this.processWager.execute(body, key, correlationId(request));
+    const id = correlationId(request);
+    const result = await this.processWager.execute(body, key, id);
+    const identity = body as { walletId: string; providerId: string };
+    this.logger.log({ walletId: identity.walletId.toLowerCase(), providerId: identity.providerId, event: "wager_http_result", correlationId: id, transactionId: result.transactionId, status: result.status, idempotentReplay: result.idempotentReplay });
     response.status(wagerHttpStatus(result.status));
     return result;
   }

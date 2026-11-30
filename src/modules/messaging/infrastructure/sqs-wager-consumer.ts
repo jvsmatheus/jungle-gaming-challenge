@@ -28,7 +28,8 @@ export class SqsWagerConsumer implements OnModuleDestroy {
         .finally(() => { extending = undefined; });
     }, Math.max(100, Math.floor(this.config.visibilitySeconds * 1000 / 2)));
     try {
-      await this.consumer.execute(message.Body);
+      const outcome = await this.consumer.execute(message.Body);
+      this.logger.log({ event: "wager_sqs_committed", ...outcome });
     } finally {
       clearInterval(timer);
       await extending;
