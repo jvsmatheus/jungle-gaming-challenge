@@ -28,7 +28,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 9/33 tarefas. Próxima: TASK-03.02.
+Total: 10/33 tarefas. Próxima: TASK-03.03.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -54,7 +54,7 @@ Depende de fase 01. Referências: README §§6–7; ARCHITECTURE §§3, 9; AGENT
 Depende de fase 02. Referências: README §§5–6, 8, 13; ARCHITECTURE §§4–6.
 
 - [x] **TASK-03.01 — Modelos e migrations (P0)** — Criar mapeamentos, tabelas, relacionamentos e índices conforme arquitetura; migrations reversíveis. Critério: aplicar e reverter em banco de teste, preservar precisão monetária.
-- [ ] **TASK-03.02 — Constraints e imutabilidade (P0)** — Depende de 03.01. Aplicar garantias no schema e privilégios restritos. Critério: testes reais de unicidade, não negatividade, reversões, abertura, ledger imutável e proteção dos estados terminais.
+- [x] **TASK-03.02 — Constraints e imutabilidade (P0)** — Depende de 03.01. Aplicar garantias no schema e privilégios restritos. Critério: testes reais de unicidade, não negatividade, reversões, abertura, ledger imutável e proteção dos estados terminais.
 - [ ] **TASK-03.03 — Repositórios e Unit of Work (P0)** — Depende de 03.01. Implementar contratos e adaptadores, reidratação e contexto transacional isolado. Critério: operações de persistência e rollback comprovadas em PostgreSQL.
 - [ ] **TASK-03.04 — Controle transacional (P0)** — Depende de 03.02–03.03. Validar aquisição de locks, isolamento e retries conforme arquitetura. Critério: testes demonstram ausência de atualizações perdidas e recuperação de falhas transitórias.
 
@@ -152,3 +152,7 @@ TASK-03.01 - BLOCKED: cinco modelos EntitySchema, configuração MikroORM e migr
 TASK-03.01 - DONE: desenvolvedor confirmou todos os testes, incluindo aplicação e reversão da migration em schema isolado e precisão monetária. Migration 001 aplicada no banco local; seis tabelas confirmadas, incluindo schema_migrations, com proprietário wager_migrator.
 
 TASK-03.02 - BLOCKED: migration 002 reversível com constraints, índices únicos parciais, triggers de imutabilidade e privilégios por tabela; executor suporta múltiplas versões e reverte somente a última. Typecheck e 34 testes unitários passaram. Dois testes de integração bloqueados por EACCES na porta 5433; aguardando aplicação da migration e validação local.
+
+TASK-03.02 - DONE: desenvolvedor confirmou os testes de integração e aplicação da migration 002.
+
+TASK-03.03 - BLOCKED: contratos de repositórios, adaptadores MikroORM, mapeamentos explícitos e Unit of Work com fork isolado e transação compartilhada. Typecheck e 36 testes unitários passaram. Teste de integração dos cinco registros e rollback bloqueado por EACCES na porta 5433. Locking, reserva concorrente de identidade e workers permanecem nas tarefas específicas.
