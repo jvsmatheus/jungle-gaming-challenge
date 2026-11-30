@@ -103,6 +103,12 @@ export function createRepositories(em: EntityManager): Repositories {
       },
     },
     inbox: {
+      async reserve(message) {
+        const schema = em.schema ?? em.config.getSchema();
+        const table = schema ? '"' + schema.replaceAll('"', '""') + '"."inbox_messages"' : '"inbox_messages"';
+        const rows = await em.execute<{ message_id: string }[]>(`insert into ${table} (consumer_name, message_id, payload_hash, received_at) values (?, ?, ?, ?) on conflict do nothing returning message_id`, [message.consumerName, message.messageId, message.payloadHash, message.receivedAt]);
+        return rows.length === 1;
+      },
       async find(consumerName, messageId) {
         const row = await em.findOne(InboxMessageRecordSchema, { consumerName, messageId }, { refresh: true });
         return row ? inboxMapper.toDomain(row) : undefined;

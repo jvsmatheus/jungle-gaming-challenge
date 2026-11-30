@@ -21,14 +21,14 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 03 — Persistência | DONE | 4/4 |
 | 04 — Carteiras | DONE | 2/2 |
 | 05 — Processamento | DONE | 4/4 |
-| 06 — HTTP e consultas | IN_PROGRESS | 2/3 |
-| 07 — SQS e Inbox | PENDING | 0/2 |
+| 06 — HTTP e consultas | DONE | 3/3 |
+| 07 — SQS e Inbox | IN_PROGRESS | 0/2 |
 | 08 — Outbox e referências | PENDING | 0/2 |
 | 09 — Observabilidade | PENDING | 0/2 |
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 20/33 tarefas. Próxima: TASK-06.03.
+Total: 21/33 tarefas. Próxima: TASK-07.01.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -80,7 +80,7 @@ Depende de fase 05. Referências: README §9; ARCHITECTURE §§8, 11.
 
 - [x] **TASK-06.01 — Submissão HTTP (P0)** — Expor caso de uso financeiro, validação de contratos, Idempotency-Key, mapeamento de erros e ponto de extensão de autenticação. Critério: status e respostas consistentes, sem efeitos em replays/conflitos.
 - [x] **TASK-06.02 — Consultas e paginação (P1)** — Implementar consultas de transação por ID interno e identidade externa e ledger paginado por cursor estável/opaco. Critério: paginação sem duplicação, contratos corretos e erros de recurso inexistente.
-- [ ] **TASK-06.03 — Reconciliação (P0)** — Implementar endpoint e consulta consistente de saldo/ledger. Critério: divergência real sinalizada sem correção automática; ausência de falso positivo sob concorrência.
+- [x] **TASK-06.03 — Reconciliação (P0)** — Implementar endpoint e consulta consistente de saldo/ledger. Critério: divergência real sinalizada sem correção automática; ausência de falso positivo sob concorrência.
 
 ## Fase 07 — SQS e Inbox
 
@@ -200,3 +200,7 @@ TASK-06.02 - BLOCKED: consultas por ID interno e identidade externa, ledger pagi
 TASK-06.02 - DONE: desenvolvedor confirmou testes de consultas e paginação.
 
 TASK-06.03 - BLOCKED: POST reconciliation, consulta SQL única em READ COMMITTED sem lock financeiro, soma e diferença NUMERIC exatas, resposta fiel ao contrato, log e contador Prometheus de divergências. Typecheck e 48 testes unitários passaram. Testes HTTP de divergência e concorrência bloqueados por EACCES na porta 5433; exposição do registro de métricas fica na fase 09.
+
+TASK-06.03 - DONE: desenvolvedor confirmou testes de reconciliação HTTP e concorrência.
+
+TASK-07.01 - BLOCKED: consumidor SQS iniciado no bootstrap, validação e hash de Inbox, reserva atômica por consumerName/messageId, ProcessWager compartilhado e ACK após commit. Typecheck e 49 testes unitários passaram. Integração PostgreSQL/MiniStack bloqueada por EACCES na porta 5433. Backoff, classificação refinada de falhas, extensão de visibilidade e shutdown serão completados na TASK-07.02.

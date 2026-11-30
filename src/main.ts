@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { SqsWagerConsumer } from "./modules/messaging/infrastructure/sqs-wager-consumer";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { ENVIRONMENT_CONFIG, type EnvironmentConfig } from "./config/config.module";
@@ -8,6 +9,7 @@ async function bootstrap(): Promise<void> {
   const config = app.get<EnvironmentConfig>(ENVIRONMENT_CONFIG);
   app.enableShutdownHooks();
   await app.listen(config.app.port, config.app.host);
+  app.get(SqsWagerConsumer).start();
 }
 
 bootstrap().catch((error: unknown) => {

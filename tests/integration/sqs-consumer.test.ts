@@ -1,0 +1,75 @@
+import { expect, test } from "bun:test";
+import { SQSClient, CreateQueueCommand, DeleteQueueCommand, SendMessageCommand, ReceiveMessageCommand, ChangeMessageVisibilityCommand } from "@aws-sdk/client-sqs";
+import { MikroORM } from "@mikro-orm/postgresql";
+import { createOrm, databaseOptions } from "../../src/shared/infrastructure/persistence/database";
+import { MikroOrmUnitOfWork } from "../../src/shared/infrastructure/persistence/unit-of-work";
+import { CreateWallet } from "../../src/modules/wagering/application/create-wallet";
+import { ProcessWager } from "../../src/modules/wagering/application/process-wager";
+import { ConsumeWager, WAGER_CONSUMER } from "../../src/modules/messaging/application/consume-wager";
+import { SqsWagerConsumer } from "../../src/modules/messaging/infrastructure/sqs-wager-consumer";
+import { loadEnvironment } from "../../src/config/environment";
+
+test("SQS inbox deduplicates committed messages and preserves conflicts without ACK", async () => {
+  const config = loadEnvironment();
+  if (!["localhost", "127.0.0.1", "postgres"].includes(config.database.host)) throw new Error("Banco não local");
+  const admin = await createOrm(true);
+  const schema = "inbox_test_" + crypto.randomUUID().replaceAll("-", "");
+  const role = '"' + config.database.user.replaceAll('"', '""') + '"';
+  const client = new SQSClient({ endpoint: config.sqs.endpoint, region: config.sqs.region, credentials: { accessKeyId: config.sqs.accessKeyId, secretAccessKey: config.sqs.secretAccessKey }, maxAttempts: 1 });
+  let orm: Awaited<ReturnType<typeof createOrm>> | undefined;
+  let worker: SqsWagerConsumer | undefined;
+  let queue: string | undefined;
+  try {
+    await admin.em.fork().transactional(async tx => {
+      await tx.execute(`create schema ${schema}`);
+      await tx.execute(`set local search_path to ${schema}`);
+      for (const migration of ["001-initial", "002-integrity"]) {
+        const sql = await Bun.file(new URL(`../../migrations/${migration}.up.sql`, import.meta.url)).text();
+        for (const statement of sql.split(migration.startsWith("001") ? ";" : "-- statement-break").map(s => s.trim()).filter(Boolean)) await tx.execute(statement);
+      }
+      await tx.execute(`grant usage on schema ${schema} to ${role}`);
+      await tx.execute(`grant select, insert, update on wallets, wager_transactions, inbox_messages, outbox_messages to ${role}`);
+      await tx.execute(`grant select, insert on wallet_ledger_entries to ${role}`);
+    });
+    orm = await MikroORM.init({ ...databaseOptions(), schema });
+    const uow = new MikroOrmUnitOfWork(orm.em);
+    const consumer = new ConsumeWager(uow, new ProcessWager(uow));
+    worker = new SqsWagerConsumer(consumer);
+    const wallet = await new CreateWallet(uow).execute({ playerId: crypto.randomUUID(), initialBalance: { amount: "100.00", currency: "BRL" } }, "test");
+    queue = (await client.send(new CreateQueueCommand({ QueueName: "inbox-" + crypto.randomUUID() + ".fifo", Attributes: { FifoQueue: "true", VisibilityTimeout: "30" } }))).QueueUrl;
+    if (!queue) throw new Error("Fila ausente");
+    const queueUrl = queue;
+    const envelope = { messageId: "msg", type: "WagerTransactionRequested", occurredAt: new Date().toISOString(), data: { providerId: "test", externalTransactionId: "bet", idempotencyKey: "key", playerId: wallet.playerId, walletId: wallet.id, roundId: "round", gameId: "game", kind: "BET", money: { amount: "25.00", currency: "BRL" } } };
+    const send = async (body: object) => {
+      await client.send(new SendMessageCommand({ QueueUrl: queueUrl, MessageBody: JSON.stringify(body), MessageGroupId: wallet.id, MessageDeduplicationId: crypto.randomUUID() }));
+      const message = (await client.send(new ReceiveMessageCommand({ QueueUrl: queueUrl, WaitTimeSeconds: 2 }))).Messages?.[0];
+      if (!message) throw new Error("Mensagem ausente");
+      return message;
+    };
+    await worker.handle(queueUrl, await send(envelope));
+    // Simula commit sem ACK; a entrega seguinte deve ser idempotente.
+    const redelivery = await send(envelope);
+    await consumer.execute(redelivery.Body!);
+    await worker.handle(queueUrl, redelivery);
+    const original = await uow.execute(repos => repos.inbox.find(WAGER_CONSUMER, "msg"));
+    expect(original?.isProcessed()).toBe(true);
+    await worker.handle(queueUrl, await send(envelope));
+    expect((await client.send(new ReceiveMessageCommand({ QueueUrl: queueUrl, WaitTimeSeconds: 1 }))).Messages ?? []).toHaveLength(0);
+    const conflict = await send({ ...envelope, data: { ...envelope.data, idempotencyKey: "different" } });
+    await expect(worker.handle(queueUrl, conflict)).rejects.toMatchObject({ code: "INBOX_MESSAGE_CONFLICT" });
+    if (!conflict.ReceiptHandle) throw new Error("Receipt ausente");
+    await client.send(new ChangeMessageVisibilityCommand({ QueueUrl: queueUrl, ReceiptHandle: conflict.ReceiptHandle, VisibilityTimeout: 0 }));
+    expect((await client.send(new ReceiveMessageCommand({ QueueUrl: queueUrl, WaitTimeSeconds: 2 }))).Messages?.[0]?.MessageId).toBe(conflict.MessageId);
+    await uow.execute(async repos => {
+      expect((await repos.wallets.findById(wallet.id))?.balance.toString()).toBe("75.00");
+      expect((await repos.inbox.find(WAGER_CONSUMER, "msg"))?.payloadHash).toBe(original?.payloadHash);
+    });
+    const rows = await admin.em.fork().execute<{ count: string }[]>(`select count(*)::text as count from ${schema}.wallet_ledger_entries where wallet_id = ?`, [wallet.id]);
+    expect(rows[0]?.count).toBe("2");
+  } finally {
+    await worker?.onModuleDestroy();
+    await orm?.close(true);
+    try { if (queue) await client.send(new DeleteQueueCommand({ QueueUrl: queue })); }
+    finally { client.destroy(); try { await admin.em.fork().execute(`drop schema if exists ${schema} cascade`); } finally { await admin.close(true); } }
+  }
+}, 30000);

@@ -35,6 +35,7 @@ export interface LedgerRepository {
 }
 
 export interface InboxRepository {
+  reserve(message: InboxMessage): Promise<boolean>;
   find(consumerName: string, messageId: string): Promise<InboxMessage | undefined>;
   insert(message: InboxMessage): Promise<void>;
   update(message: InboxMessage): Promise<void>;
