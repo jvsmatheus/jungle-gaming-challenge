@@ -65,10 +65,10 @@
 
 - Encapsular Decimal.js exclusivamente em Money, imutável; operações retornam novas instâncias.
 - Nunca representar dinheiro com number, float ou double, inclusive em conversões.
-- Receber strings decimais e serializar com duas casas; rejeitar NaN, Infinity, notação científica, strings vazias, entradas negativas e mais de duas casas decimais.
+- Exigir strings decimais com exatamente duas casas nos contratos de entrada e saída; rejeitar NaN, Infinity, notação científica, strings vazias, entradas negativas e escala diferente de duas casas, sem normalização ou arredondamento. Retornar INVALID_MONEY para violações de formato antes da canonicalização.
 - Permitir zero e valores negativos internos necessários à aritmética.
 - Persistir em NUMERIC; reidratar sem conversão para number.
-- Definir limites de precisão e escala coerentes com o banco; não arredondar silenciosamente entradas inválidas.
+- Persistir valores monetários em NUMERIC(20,2) e configurar Decimal.js com precisão de 40 dígitos significativos. Validar limites antes da persistência; entradas acima do limite retornam INVALID_MONEY e créditos que excedam o saldo máximo são REJECTED com BALANCE_LIMIT_EXCEEDED. Não arredondar, truncar ou limitar valores silenciosamente.
 - Validar ISO-4217 e impedir aritmética entre moedas distintas.
 - Restringir operações a BRL na aplicação, centralizando a validação; manter domínio e persistência multi-moeda.
 - Exigir correspondência de moeda entre operação, wallet e referência; testar conflitos. Não implementar câmbio.
@@ -78,9 +78,9 @@
 - Wallet é Aggregate Root; unicidade por (playerId, currency), saldo nunca negativo.
 - Permitir saldo inicial zero; versão inicial 1, incrementada somente por alterações posteriores de saldo.
 - Toda movimentação possui um lançamento correspondente e vice-versa; no máximo um lançamento por transação e wallet.
-- Ledger imutável, inclusive no banco; nunca atualizar ou excluir lançamentos.
+- Proteger o ledger contra UPDATE, DELETE e TRUNCATE; impedir alterações e exclusões de transações terminais e alterações nas identidades e payloads originais. Permitir transições somente em estados não terminais.
 - Validar balanceBefore +/- money = balanceAfter.
-- Reconciliar saldo materializado com ledger; sinalizar divergências na resposta, logs e métricas, sem correção silenciosa.
+- Reconciliar saldo materializado e ledger em uma única consulta SQL com snapshot consistente em READ COMMITTED, sem locks financeiros. Somar créditos e débitos preservando precisão na agregação e diferença; sinalizar divergências na resposta, logs e métricas, sem modificar registros financeiros.
 - Não gerar ledger, incrementar versão ou emitir WalletBalanceChanged sem alteração de saldo.
 - Usar construtores private/protected e factories explícitas; rehydrate reconstrói estado persistido sem revalidar transições.
 
@@ -120,6 +120,7 @@
 - Exigir referência PROCESSED em operações dependentes; aguardar referências ausentes ou pendentes em PENDING_REFERENCE.
 - Rejeitar incompatibilidades definitivas imediatamente, inclusive referências REJECTED/FAILED.
 - Reprocessar via worker agendado com TTL e backoff; após expiração, rejeitar e emitir evento, distinguindo ausência de timeout de processamento.
+- Selecionar candidatos elegíveis sem lock inicial; processar cada operação em unidade transacional independente, bloqueando a Wallet antes da WagerTransaction. Recarregar e revalidar status, TTL e nextAttemptAt sob lock; ignorar operações terminais ou inelegíveis e persistir reagendamento e transições atomicamente.
 - Exigir valores iguais somente em REFUND/ROLLBACK; proibir reversões parciais.
 - Permitir no máximo uma reversão direta PROCESSED por referência, independentemente do tipo; garantir no schema.
 - Permitir ROLLBACK de REFUND, mas não de ROLLBACK.
@@ -153,6 +154,7 @@
 - Distinguir INSUFFICIENT_FUNDS de REVERSAL_INSUFFICIENT_FUNDS.
 - Diferenciar falhas transitórias, permanentes e rejeições de negócio; não expor exceções internas nem usar mensagens como códigos.
 - WALLET_NOT_FOUND e UNSUPPORTED_CURRENCY são ErrorCodes; não criar transações apenas para erros de contrato/conflitos.
+- Não criar WagerTransaction exclusivamente para mensagens inválidas nem persistir FAILED para falhas transitórias. Registrar FAILED em falhas permanentes quando existir transação não terminal e a persistência estiver disponível; confirmar o commit antes de afirmar persistência. Preservar estados terminais e mensagens não processadas pela política de DLQ, sem presumir que toda mensagem na DLQ possui WagerTransaction.
 - Consultar catálogo e mapeamento HTTP no ARCHITECTURE.md.
 
 ### Distributed Consistency and Transaction Management
@@ -160,7 +162,7 @@
 - Usar READ COMMITTED, pessimistic locking por walletId e constraints PostgreSQL; garantir correção com três ou mais instâncias.
 - Bloquear wallet antes de ler saldo para decisões financeiras; manter lock até commit/rollback.
 - Permitir paralelismo de wallets distintas; não usar locks globais, memória local como garantia, FIFO como garantia exclusiva ou read-calculate-update desprotegido.
-- Aplicar unicidade, imutabilidade e não negatividade no schema.
+- Aplicar unicidade, imutabilidade e não negatividade no schema. Separar o usuário da aplicação do usuário de migrations, com privilégios mínimos e sem TRUNCATE, alterações de schema ou desativação de triggers.
 - Delimitar transações no caso de uso com Unit of Work e EntityManager.transactional(); compartilhar contexto transacional entre repositórios, sem transações independentes ou Identity Map compartilhado entre operações concorrentes.
 - Persistir WagerTransaction, Wallet, Ledger, Inbox (quando aplicável) e Outbox atomicamente.
 - Confirmar rejeições e pendências de negócio sem movimentar saldo; rollback em falhas de atomicidade.
@@ -170,6 +172,7 @@
 ### Inbox and Outbox
 
 - Inbox persistente por (consumerName, messageId), com payloadHash; ACK somente após commit.
+- Comparar o hash da Inbox, que inclui idempotencyKey e é distinto do hash de negócio. Confirmar duplicatas idênticas sem repetir efeitos; messageId repetido com conteúdo divergente é INBOX_MESSAGE_CONFLICT, segue DLQ e preserva o registro original.
 - Reutilizar caso de uso HTTP; suportar redelivery, DLQ e graceful shutdown (concluir mensagens em andamento ou devolver visibilidade).
 - ACK após persistir PROCESSED, REJECTED, PENDING_REFERENCE ou confirmar replay válido; falhas transitórias permitem reentrega, permanentes seguem DLQ.
 - Outbox transacional: registrar eventos junto às alterações, publicar somente após commit financeiro.
