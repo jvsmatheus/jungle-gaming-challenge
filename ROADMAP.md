@@ -1,0 +1,128 @@
+# Roadmap de implementação
+
+## Controle de execução
+
+Fonte oficial: README.md. Regras: AGENTS.md. Decisões: ARCHITECTURE.md.
+Prazo informado: 30/11/2026 às 17h30 (Brasília).
+Executar uma tarefa autorizada por vez. Cada item abaixo é uma unidade de trabalho revisável; testes acompanham a implementação. A fase 10 complementa os testes locais com cenários distribuídos.
+Não iniciar diferenciais antes dos requisitos obrigatórios.
+
+- Status: PENDING, IN_PROGRESS, BLOCKED, DONE.
+- Prioridade: P0 (fundamentos e garantias críticas), P1 (demais requisitos obrigatórios), P2 (opcional).
+- Marcar [x] somente quando os critérios e a Definition of Done forem comprovados.
+- Registrar ao final de cada tarefa as validações, resultados e impedimentos, sem duplicar o histórico Git.
+
+## Progresso geral
+
+| Fase | Status | Concluídas |
+|---|---|---|
+| 01 — Setup | PENDING | 0/4 |
+| 02 — Domínio | PENDING | 0/4 |
+| 03 — Persistência | PENDING | 0/4 |
+| 04 — Carteiras | PENDING | 0/2 |
+| 05 — Processamento | PENDING | 0/4 |
+| 06 — HTTP e consultas | PENDING | 0/3 |
+| 07 — SQS e Inbox | PENDING | 0/2 |
+| 08 — Outbox e referências | PENDING | 0/2 |
+| 09 — Observabilidade | PENDING | 0/2 |
+| 10 — Validação distribuída | PENDING | 0/4 |
+| 11 — Entrega | PENDING | 0/2 |
+
+Total: 0/33 tarefas. Próxima: TASK-01.01.
+Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; implementação ainda não iniciada.
+
+## Fase 01 — Setup e validação da stack
+
+Referências: README §§4, 5; ARCHITECTURE §§1–2, 10; AGENTS §2.
+
+- [ ] **TASK-01.01 — Bootstrap (P0)** — Configurar Bun 1.4.5, NestJS, TypeScript strict, scripts de execução, typecheck e bun:test. Validar inicialização, decorators e injeção de dependências. Fixar versões compatíveis e versionar lockfile.
+- [ ] **TASK-01.02 — Infraestrutura local (P0)** — Depende de 01.01. Configurar Docker Compose, PostgreSQL, MiniStack, variáveis validadas, .env.example, volumes, usuários de aplicação/migrations e imagens fixadas. Validar conectividade e inicialização reproduzível.
+- [ ] **TASK-01.03 — Validação de integrações (P0)** — Depende de 01.02. Confirmar compatibilidade MikroORM, driver PostgreSQL, AWS SDK, Decimal.js e cliente Prometheus com Bun; validar operações básicas, transação, precisão NUMERIC e mensageria FIFO/DLQ no emulador. Documentar incompatibilidades antes de trocar versões.
+- [ ] **TASK-01.04 — Base modular (P0)** — Depende de 01.03. Estabelecer estrutura de módulos, composição de dependências e configuração de testes isolados. Critério: aplicação executável e typecheck/testes básicos passando.
+
+## Fase 02 — Domínio financeiro
+
+Depende de fase 01. Referências: README §§6–7; ARCHITECTURE §§3, 9; AGENTS §3.
+
+- [ ] **TASK-02.01 — Money (P0)** — Implementar Value Object imutável, representação decimal e validações de moeda, formato, precisão e limites. Critério: operações aritméticas exatas, serialização, entradas inválidas e conflitos de moeda cobertos por testes.
+- [ ] **TASK-02.02 — Wallet e ledger (P0)** — Depende de 02.01. Modelar estado, factories, reidratação e invariantes. Critério: saldo não negativo, versão correta e movimentações com histórico correspondente; testes unitários.
+- [ ] **TASK-02.03 — WagerTransaction (P0)** — Depende de 02.01–02.02. Modelar tipos, estados, referências, resultado e rejeições conforme regras aprovadas. Critério: testes de transições, operações válidas e inválidas, reversões, estados terminais e zero.
+- [ ] **TASK-02.04 — Mensagens e eventos (P0)** — Depende de 02.03. Modelar InboxMessage, OutboxMessage e envelopes versionados dos quatro eventos obrigatórios. Critério: contratos serializáveis, identidades estáveis e testes de lifecycle.
+
+## Fase 03 — Persistência e integridade
+
+Depende de fase 02. Referências: README §§5–6, 8, 13; ARCHITECTURE §§4–6.
+
+- [ ] **TASK-03.01 — Modelos e migrations (P0)** — Criar mapeamentos, tabelas, relacionamentos e índices conforme arquitetura; migrations reversíveis. Critério: aplicar e reverter em banco de teste, preservar precisão monetária.
+- [ ] **TASK-03.02 — Constraints e imutabilidade (P0)** — Depende de 03.01. Aplicar garantias no schema e privilégios restritos. Critério: testes reais de unicidade, não negatividade, reversões, abertura, ledger imutável e proteção dos estados terminais.
+- [ ] **TASK-03.03 — Repositórios e Unit of Work (P0)** — Depende de 03.01. Implementar contratos e adaptadores, reidratação e contexto transacional isolado. Critério: operações de persistência e rollback comprovadas em PostgreSQL.
+- [ ] **TASK-03.04 — Controle transacional (P0)** — Depende de 03.02–03.03. Validar aquisição de locks, isolamento e retries conforme arquitetura. Critério: testes demonstram ausência de atualizações perdidas e recuperação de falhas transitórias.
+
+## Fase 04 — Carteiras
+
+Depende de fase 03. Referências: README §§6.2, 9; ARCHITECTURE §§3–5, 9.
+
+- [ ] **TASK-04.01 — Criar carteira (P0)** — Caso de uso e endpoint de criação, abertura positiva com transação e ledger, abertura zero sem movimento e conflito por duplicidade. Critério: criação atômica, versão inicial correta e testes de integração.
+- [ ] **TASK-04.02 — Consultar carteira (P1)** — Depende de 04.01. Contrato GET /wallets/:walletId e tratamento de inexistência. Critério: resposta fiel ao contrato e valores monetários exatos.
+
+## Fase 05 — Processamento financeiro
+
+Depende de fase 04. Referências: README §§7–9, 11; ARCHITECTURE §§5–9.
+
+- [ ] **TASK-05.01 — Idempotência e validação (P0)** — Implementar canonicalização, reserva de identidades e snapshots conforme decisões aprovadas. Critério: igualdade semântica dos contratos, replay consistente, conflito de payload e identidade externa.
+- [ ] **TASK-05.02 — Operações financeiras (P0)** — Depende de 05.01. Implementar caso de uso compartilhado para BET, WIN, LOSS, REFUND e ROLLBACK. Critério: regras de negócio, referências, rejeições, limites e saldo/ledger corretos.
+- [ ] **TASK-05.03 — Atomicidade e eventos (P0)** — Depende de 05.02. Integrar persistência de resultado, ledger e Outbox à unidade transacional; validar estados pendentes e terminais. Critério: nenhuma alteração parcial ou evento perdido em falha de persistência. Integrar Inbox na fase 07.
+- [ ] **TASK-05.04 — Concorrência e replay (P0)** — Depende de 05.03. Validar concorrência real sobre PostgreSQL, saldo disputado, duplicidade e respostas históricas. Critério: efeitos únicos e saldo final consistente com ledger.
+
+## Fase 06 — HTTP, consultas e reconciliação
+
+Depende de fase 05. Referências: README §9; ARCHITECTURE §§8, 11.
+
+- [ ] **TASK-06.01 — Submissão HTTP (P0)** — Expor caso de uso financeiro, validação de contratos, Idempotency-Key, mapeamento de erros e ponto de extensão de autenticação. Critério: status e respostas consistentes, sem efeitos em replays/conflitos.
+- [ ] **TASK-06.02 — Consultas e paginação (P1)** — Implementar consultas de transação por ID interno e identidade externa e ledger paginado por cursor estável/opaco. Critério: paginação sem duplicação, contratos corretos e erros de recurso inexistente.
+- [ ] **TASK-06.03 — Reconciliação (P0)** — Implementar endpoint e consulta consistente de saldo/ledger. Critério: divergência real sinalizada sem correção automática; ausência de falso positivo sob concorrência.
+
+## Fase 07 — SQS e Inbox
+
+Depende de fase 05 e infraestrutura da fase 01. Referências: README §10; ARCHITECTURE §§7–8.
+
+- [ ] **TASK-07.01 — Consumidor e deduplicação (P0)** — Integrar consumidor ao caso de uso compartilhado e Inbox na unidade transacional. Critério: ACK após commit, reentrega segura e conflito de conteúdo detectado.
+- [ ] **TASK-07.02 — Recuperação de mensagens (P0)** — Depende de 07.01. Integrar política de backoff, visibilidade, DLQ e graceful shutdown. Critério: falhas classificadas corretamente, recuperação após interrupção e nenhuma confirmação prematura.
+
+## Fase 08 — Outbox e referências pendentes
+
+Depende de fase 05. Referências: README §§7.1, 11; ARCHITECTURE §§5, 7, 9.
+
+- [ ] **TASK-08.01 — Publisher Outbox (P0)** — Integrar publicação dos eventos persistidos, concorrência, confirmação, retry e recuperação conforme arquitetura. Critério: múltiplos publishers, preservação de eventos e identidade estável após falhas.
+- [ ] **TASK-08.02 — Worker de referências (P0)** — Reprocessar operações pendentes conforme TTL, backoff e regras de referência aprovadas. Critério: entrega fora de ordem, expiração auditável, concorrência e eventos de resultado.
+
+## Fase 09 — Observabilidade
+
+Depende de fases 06–08; instrumentar incrementalmente desde o setup. Referências: README §12; ARCHITECTURE §10.
+
+- [ ] **TASK-09.01 — Logs e health (P1)** — Logs JSON com identificadores aplicáveis e sem dados sensíveis; endpoints de liveness/readiness. Critério: distinção de disponibilidade do processo e dependências, HTTP 503 quando aplicável.
+- [ ] **TASK-09.02 — Métricas (P1)** — Expor /metrics com transações/status, duplicatas, retries, DLQ, conflitos de lock, outbox lag, duração e divergências. Critério: indicadores observáveis em testes, sem labels de alta cardinalidade.
+
+## Fase 10 — Validação integrada e distribuída
+
+Depende de fases 01–09. Referências: README §§8, 13–14.
+
+- [ ] **TASK-10.01 — Cobertura unitária e de integração (P0)** — Revisar cobertura de Money, Wallet, regras, moedas, idempotência, migrations, constraints e atomicidade Wallet/Ledger/Inbox/Outbox com containers reais.
+- [ ] **TASK-10.02 — Cenários de concorrência (P0)** — Validar 50 submissões paralelas idênticas, duas apostas de 80.00 sobre 100.00 (uma processada, uma rejeitada, saldo 20.00 e um débito), carteiras distintas em paralelo e três ou mais processos/instâncias reais.
+- [ ] **TASK-10.03 — Cenários de recuperação (P0)** — Validar interrupção após commit antes do ACK, dois publishers concorrentes, publicação após reinício, REFUND/ROLLBACK recebido antes da referência, retries/DLQ e indisponibilidade temporária.
+- [ ] **TASK-10.04 — Consistência final (P0)** — Depende de 10.01–10.03. Comprovar saldo igual ao ledger em todos os cenários financeiros, executar typecheck e suíte completa; registrar resultados e falhas reais. Não substituir serviços reais por mocks.
+
+## Fase 11 — Documentação e entrega
+
+Depende de fases anteriores. Referências: README §14; AGENTS §§6–7.
+
+- [ ] **TASK-11.01 — Instruções de execução (P1)** — Complementar README preservando a especificação original; documentar setup, configurações, migrations, comandos de execução e testes, exemplos e limitações. Atualizar arquitetura conforme implementação real.
+- [ ] **TASK-11.02 — Revisão final (P0)** — Conferir todos os requisitos e falhas eliminatórias, executar instalação reproduzível e validações finais, revisar arquivos sensíveis e estado do Git. Registrar explicitamente requisitos não atendidos e preparar entrega.
+
+## Diferenciais opcionais
+
+Somente após os obrigatórios, mediante autorização: teste de carga com bun run test:load, contabilidade de partidas dobradas, dashboard e OpenTelemetry. Não integram a contagem principal. Autenticação foi excluída por decisão arquitetural aprovada; seu ponto de extensão continua obrigatório.
+
+## Registro de execução
+
+Nenhuma validação de implementação executada até o momento. As versões pendentes e a compatibilidade do ambiente serão verificadas na fase 01. Manter este registro atualizado com evidências por tarefa e impedimentos.
