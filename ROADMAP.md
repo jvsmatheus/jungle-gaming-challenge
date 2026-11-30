@@ -20,7 +20,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 02 - Domínio | DONE | 4/4 |
 | 03 — Persistência | DONE | 4/4 |
 | 04 — Carteiras | DONE | 2/2 |
-| 05 — Processamento | IN_PROGRESS | 1/4 |
+| 05 — Processamento | IN_PROGRESS | 2/4 |
 | 06 — HTTP e consultas | PENDING | 0/3 |
 | 07 — SQS e Inbox | PENDING | 0/2 |
 | 08 — Outbox e referências | PENDING | 0/2 |
@@ -28,7 +28,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 15/33 tarefas. Próxima: TASK-05.02.
+Total: 16/33 tarefas. Próxima: TASK-05.03.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -70,7 +70,7 @@ Depende de fase 03. Referências: README §§6.2, 9; ARCHITECTURE §§3–5, 9.
 Depende de fase 04. Referências: README §§7–9, 11; ARCHITECTURE §§5–9.
 
 - [x] **TASK-05.01 — Idempotência e validação (P0)** — Implementar canonicalização, reserva de identidades e snapshots conforme decisões aprovadas. Critério: igualdade semântica dos contratos, replay consistente, conflito de payload e identidade externa.
-- [ ] **TASK-05.02 — Operações financeiras (P0)** — Depende de 05.01. Implementar caso de uso compartilhado para BET, WIN, LOSS, REFUND e ROLLBACK. Critério: regras de negócio, referências, rejeições, limites e saldo/ledger corretos.
+- [x] **TASK-05.02 — Operações financeiras (P0)** — Depende de 05.01. Implementar caso de uso compartilhado para BET, WIN, LOSS, REFUND e ROLLBACK. Critério: regras de negócio, referências, rejeições, limites e saldo/ledger corretos.
 - [ ] **TASK-05.03 — Atomicidade e eventos (P0)** — Depende de 05.02. Integrar persistência de resultado, ledger e Outbox à unidade transacional; validar estados pendentes e terminais. Critério: nenhuma alteração parcial ou evento perdido em falha de persistência. Integrar Inbox na fase 07.
 - [ ] **TASK-05.04 — Concorrência e replay (P0)** — Depende de 05.03. Validar concorrência real sobre PostgreSQL, saldo disputado, duplicidade e respostas históricas. Critério: efeitos únicos e saldo final consistente com ledger.
 
@@ -178,3 +178,7 @@ TASK-05.01 - BLOCKED: validação compartilhada, SHA-256 canônico, reserva SQL 
 TASK-05.01 - DONE: desenvolvedor confirmou teste de integração de idempotência.
 
 TASK-05.02 - BLOCKED: ProcessWager compartilhado com lock da wallet, reserva de identidade, validações de contexto e referência, reversões, rejeições e persistência de saldo/ledger/resultado. Typecheck e 44 testes unitários passaram. Teste integrado dos cinco tipos, replay e pendência bloqueado por EACCES na porta 5433. Eventos Outbox das apostas serão integrados na TASK-05.03.
+
+TASK-05.02 - DONE: desenvolvedor confirmou todos os testes de operações financeiras.
+
+TASK-05.03 - BLOCKED: ProcessWager registra os quatro eventos na mesma Unit of Work financeira, preserva correlationId e evita duplicação em replay ou nova espera de referência. Typecheck e 44 testes unitários passaram; testes de integração de eventos, rollback por falha de Outbox e regressão financeira bloqueados por EACCES na porta 5433. Inbox permanece na fase 07.
