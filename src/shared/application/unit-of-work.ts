@@ -5,6 +5,7 @@ import type { InboxMessage } from "../../modules/messaging/domain/inbox-message"
 import type { OutboxMessage } from "../../modules/messaging/domain/outbox-message";
 
 export interface WalletRepository {
+  findByIdForUpdate(id: string): Promise<Wallet | undefined>;
   findById(id: string): Promise<Wallet | undefined>;
   findByPlayer(playerId: string, currency: string): Promise<Wallet | undefined>;
   insert(wallet: Wallet): Promise<void>;
@@ -12,6 +13,7 @@ export interface WalletRepository {
 }
 
 export interface WagerTransactionRepository {
+  findByIdForUpdate(id: string): Promise<WagerTransaction | undefined>;
   findById(id: string): Promise<WagerTransaction | undefined>;
   findByExternalId(providerId: string, externalTransactionId: string): Promise<WagerTransaction | undefined>;
   findByIdempotencyKey(providerId: string, idempotencyKey: string): Promise<WagerTransaction | undefined>;

@@ -1,3 +1,6 @@
+import { IsolationLevel, LockMode } from "@mikro-orm/core";
+import { loadEnvironment } from "../../../config/environment";
+import { retrySql, type SqlRetryPolicy } from "./sql-retry";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import type { Repositories, UnitOfWork } from "../../application/unit-of-work";
 import { walletMapper, wagerMapper, ledgerMapper, inboxMapper, outboxMapper } from "./mappers";
@@ -8,8 +11,14 @@ function assertUpdated(count: number): void {
 }
 
 export function createRepositories(em: EntityManager): Repositories {
+  const lockedWallets = new Set<string>();
   return {
     wallets: {
+      async findByIdForUpdate(id) {
+        const row = await em.findOne(WalletRecordSchema, { id }, { refresh: true, lockMode: LockMode.PESSIMISTIC_WRITE });
+        if (row) lockedWallets.add(row.id);
+        return row ? walletMapper.toDomain(row) : undefined;
+      },
       async findById(id) {
         const row = await em.findOne(WalletRecordSchema, { id }, { refresh: true });
         return row ? walletMapper.toDomain(row) : undefined;
@@ -20,11 +29,16 @@ export function createRepositories(em: EntityManager): Repositories {
       },
       async insert(wallet) { await em.insert(WalletRecordSchema, walletMapper.toRecord(wallet)); },
       async update(wallet) {
+        if (!lockedWallets.has(wallet.id)) throw new Error("Atualização exige bloqueio da carteira");
         const { balance, version, updatedAt } = walletMapper.toRecord(wallet);
         assertUpdated(await em.nativeUpdate(WalletRecordSchema, { id: wallet.id }, { balance, version, updatedAt }));
       },
     },
     wagers: {
+      async findByIdForUpdate(id) {
+        const row = await em.findOne(WagerTransactionRecordSchema, { id }, { refresh: true, lockMode: LockMode.PESSIMISTIC_WRITE });
+        return row ? wagerMapper.toDomain(row) : undefined;
+      },
       async findById(id) {
         const row = await em.findOne(WagerTransactionRecordSchema, { id }, { refresh: true });
         return row ? wagerMapper.toDomain(row) : undefined;
@@ -74,9 +88,12 @@ export function createRepositories(em: EntityManager): Repositories {
 }
 
 export class MikroOrmUnitOfWork implements UnitOfWork {
-  constructor(private readonly em: EntityManager) {}
+  constructor(private readonly em: EntityManager, private readonly policy: SqlRetryPolicy = loadEnvironment().sql) {}
   execute<T>(work: (repositories: Repositories) => Promise<T>): Promise<T> {
-    // Cada execução recebe um contexto isolado; os repositórios compartilham a mesma transação.
-    return this.em.fork({ clear: true, useContext: false }).transactional(tx => work(createRepositories(tx)));
+    // O retry ocorre depois do rollback, com outro contexto e novas leituras.
+    return retrySql(() => this.em.fork({ clear: true, useContext: false }).transactional(async tx => {
+      await tx.execute("select set_config('lock_timeout', ?, true)", [this.policy.lockTimeoutMs + "ms"]);
+      return work(createRepositories(tx));
+    }, { isolationLevel: IsolationLevel.READ_COMMITTED }), this.policy);
   }
 }
