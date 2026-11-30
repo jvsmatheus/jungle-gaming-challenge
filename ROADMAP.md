@@ -16,7 +16,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 
 | Fase | Status | Concluídas |
 |---|---|---|
-| 01 - Setup | IN_PROGRESS | 3/4 |
+| 01 - Setup | DONE | 4/4 |
 | 02 — Domínio | PENDING | 0/4 |
 | 03 — Persistência | PENDING | 0/4 |
 | 04 — Carteiras | PENDING | 0/2 |
@@ -28,7 +28,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 3/33 tarefas. Próxima: TASK-01.04.
+Total: 4/33 tarefas. Próxima: TASK-02.01.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -38,7 +38,7 @@ Referências: README §§4, 5; ARCHITECTURE §§1–2, 10; AGENTS §2.
 - [x] **TASK-01.01 — Bootstrap (P0)** — Configurar Bun 1.4.5, NestJS, TypeScript strict, scripts de execução, typecheck e bun:test. Validar inicialização, decorators e injeção de dependências. Fixar versões compatíveis e versionar lockfile.
 - [x] **TASK-01.02 — Infraestrutura local (P0)** — Depende de 01.01. Configurar Docker Compose, PostgreSQL, MiniStack, variáveis validadas, .env.example, volumes, usuários de aplicação/migrations e imagens fixadas. Validar conectividade e inicialização reproduzível.
 - [x] **TASK-01.03 — Validação de integrações (P0)** — Depende de 01.02. Confirmar compatibilidade MikroORM, driver PostgreSQL, AWS SDK, Decimal.js e cliente Prometheus com Bun; validar operações básicas, transação, precisão NUMERIC e mensageria FIFO/DLQ no emulador. Documentar incompatibilidades antes de trocar versões.
-- [ ] **TASK-01.04 — Base modular (P0)** — Depende de 01.03. Estabelecer estrutura de módulos, composição de dependências e configuração de testes isolados. Critério: aplicação executável e typecheck/testes básicos passando.
+- [x] **TASK-01.04 — Base modular (P0)** — Depende de 01.03. Estabelecer estrutura de módulos, composição de dependências e configuração de testes isolados. Critério: aplicação executável e typecheck/testes básicos passando.
 
 ## Fase 02 — Domínio financeiro
 
@@ -136,3 +136,5 @@ TASK-01.03 — BLOCKED: smoke tests de PostgreSQL, Decimal.js, Prometheus e SQS 
 TASK-01.03 — IN_PROGRESS: desenvolvedor confirmou instalação e smoke tests iniciais. Adicionados setup:queues, teste de rollback e teste de redrive efetivo. Typecheck passou; 8 testes unitários passaram localmente. Aguardando execução do provisionamento e dos testes de integração no ambiente do desenvolvedor (rede local restrita nesta sessão).
 
 TASK-01.03 — DONE: desenvolvedor confirmou execução bem-sucedida do provisionamento repetido e da suíte completa (12 testes esperados), incluindo rollback SQL e redrive. Listagem das três filas definitivas confirmada. Typecheck passou nesta sessão; testes de integração executados pelo desenvolvedor devido às restrições locais do agente.
+
+TASK-01.04 — DONE: módulos Wagering, Messaging, Health e Config compostos no AppModule; configuração injetada e validada na inicialização. Typecheck e 8 testes unitários passaram com .env.example. Integrações externas já validadas pelo desenvolvedor na tarefa anterior, não reexecutadas nesta sessão. Sem novas dependências.

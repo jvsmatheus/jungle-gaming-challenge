@@ -1,11 +1,11 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
-import { loadEnvironment } from "./config/environment";
+import { ENVIRONMENT_CONFIG, type EnvironmentConfig } from "./config/config.module";
 
 async function bootstrap(): Promise<void> {
-  const config = loadEnvironment();
   const app = await NestFactory.create(AppModule);
+  const config = app.get<EnvironmentConfig>(ENVIRONMENT_CONFIG);
   app.enableShutdownHooks();
   await app.listen(config.app.port, config.app.host);
 }
