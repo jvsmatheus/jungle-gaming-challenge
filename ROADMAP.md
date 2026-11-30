@@ -22,13 +22,13 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 04 — Carteiras | DONE | 2/2 |
 | 05 — Processamento | DONE | 4/4 |
 | 06 — HTTP e consultas | DONE | 3/3 |
-| 07 — SQS e Inbox | IN_PROGRESS | 0/2 |
+| 07 — SQS e Inbox | IN_PROGRESS | 1/2 |
 | 08 — Outbox e referências | PENDING | 0/2 |
 | 09 — Observabilidade | PENDING | 0/2 |
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 21/33 tarefas. Próxima: TASK-07.01.
+Total: 22/33 tarefas. Próxima: TASK-07.02.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -86,7 +86,7 @@ Depende de fase 05. Referências: README §9; ARCHITECTURE §§8, 11.
 
 Depende de fase 05 e infraestrutura da fase 01. Referências: README §10; ARCHITECTURE §§7–8.
 
-- [ ] **TASK-07.01 — Consumidor e deduplicação (P0)** — Integrar consumidor ao caso de uso compartilhado e Inbox na unidade transacional. Critério: ACK após commit, reentrega segura e conflito de conteúdo detectado.
+- [x] **TASK-07.01 — Consumidor e deduplicação (P0)** — Integrar consumidor ao caso de uso compartilhado e Inbox na unidade transacional. Critério: ACK após commit, reentrega segura e conflito de conteúdo detectado.
 - [ ] **TASK-07.02 — Recuperação de mensagens (P0)** — Depende de 07.01. Integrar política de backoff, visibilidade, DLQ e graceful shutdown. Critério: falhas classificadas corretamente, recuperação após interrupção e nenhuma confirmação prematura.
 
 ## Fase 08 — Outbox e referências pendentes
@@ -204,3 +204,7 @@ TASK-06.03 - BLOCKED: POST reconciliation, consulta SQL única em READ COMMITTED
 TASK-06.03 - DONE: desenvolvedor confirmou testes de reconciliação HTTP e concorrência.
 
 TASK-07.01 - BLOCKED: consumidor SQS iniciado no bootstrap, validação e hash de Inbox, reserva atômica por consumerName/messageId, ProcessWager compartilhado e ACK após commit. Typecheck e 49 testes unitários passaram. Integração PostgreSQL/MiniStack bloqueada por EACCES na porta 5433. Backoff, classificação refinada de falhas, extensão de visibilidade e shutdown serão completados na TASK-07.02.
+
+TASK-07.01 - DONE: desenvolvedor confirmou teste integrado SQS e Inbox.
+
+TASK-07.02 - BLOCKED: classificação de falhas, retry de visibilidade com Full Jitter e receive count, extensão periódica, redrive nativo sem ACK indevido, registro FAILED condicionado à existência de transação não terminal e shutdown aguardando processamento antes de fechar ORM. Typecheck e 51 testes unitários passaram. Integrações SQS/PostgreSQL bloqueadas por EACCES nas portas 4566/5433; teste atualizado para verificar DLQ real.

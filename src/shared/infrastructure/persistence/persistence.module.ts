@@ -1,14 +1,14 @@
-import { Injectable, Module, type OnModuleDestroy } from "@nestjs/common";
+import { Injectable, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { createOrm } from "./database";
 import { MikroOrmUnitOfWork } from "./unit-of-work";
 
 export const UNIT_OF_WORK = Symbol("UNIT_OF_WORK");
 
 @Injectable()
-class DatabaseLifecycle implements OnModuleDestroy {
+class DatabaseLifecycle implements OnApplicationShutdown {
   private readonly orm = createOrm();
   async unitOfWork() { return new MikroOrmUnitOfWork((await this.orm).em); }
-  async onModuleDestroy() { await (await this.orm).close(true); }
+  async onApplicationShutdown() { await (await this.orm).close(true); }
 }
 
 @Module({

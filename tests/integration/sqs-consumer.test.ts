@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { SQSClient, CreateQueueCommand, DeleteQueueCommand, SendMessageCommand, ReceiveMessageCommand, ChangeMessageVisibilityCommand } from "@aws-sdk/client-sqs";
+import { SQSClient, CreateQueueCommand, DeleteQueueCommand, SendMessageCommand, ReceiveMessageCommand, GetQueueAttributesCommand } from "@aws-sdk/client-sqs";
 import { MikroORM } from "@mikro-orm/postgresql";
 import { createOrm, databaseOptions } from "../../src/shared/infrastructure/persistence/database";
 import { MikroOrmUnitOfWork } from "../../src/shared/infrastructure/persistence/unit-of-work";
@@ -7,6 +7,7 @@ import { CreateWallet } from "../../src/modules/wagering/application/create-wall
 import { ProcessWager } from "../../src/modules/wagering/application/process-wager";
 import { ConsumeWager, WAGER_CONSUMER } from "../../src/modules/messaging/application/consume-wager";
 import { SqsWagerConsumer } from "../../src/modules/messaging/infrastructure/sqs-wager-consumer";
+import { ApplicationError, ErrorCode } from "../../src/shared/application/error-code";
 import { loadEnvironment } from "../../src/config/environment";
 
 test("SQS inbox deduplicates committed messages and preserves conflicts without ACK", async () => {
@@ -19,6 +20,7 @@ test("SQS inbox deduplicates committed messages and preserves conflicts without 
   let orm: Awaited<ReturnType<typeof createOrm>> | undefined;
   let worker: SqsWagerConsumer | undefined;
   let queue: string | undefined;
+  let dlq: string | undefined;
   try {
     await admin.em.fork().transactional(async tx => {
       await tx.execute(`create schema ${schema}`);
@@ -36,7 +38,11 @@ test("SQS inbox deduplicates committed messages and preserves conflicts without 
     const consumer = new ConsumeWager(uow, new ProcessWager(uow));
     worker = new SqsWagerConsumer(consumer);
     const wallet = await new CreateWallet(uow).execute({ playerId: crypto.randomUUID(), initialBalance: { amount: "100.00", currency: "BRL" } }, "test");
-    queue = (await client.send(new CreateQueueCommand({ QueueName: "inbox-" + crypto.randomUUID() + ".fifo", Attributes: { FifoQueue: "true", VisibilityTimeout: "30" } }))).QueueUrl;
+    dlq = (await client.send(new CreateQueueCommand({ QueueName: "inbox-dlq-" + crypto.randomUUID() + ".fifo", Attributes: { FifoQueue: "true" } }))).QueueUrl;
+    if (!dlq) throw new Error("DLQ ausente");
+    const { Attributes } = await client.send(new GetQueueAttributesCommand({ QueueUrl: dlq, AttributeNames: ["QueueArn"] }));
+    if (!Attributes?.QueueArn) throw new Error("ARN ausente");
+    queue = (await client.send(new CreateQueueCommand({ QueueName: "inbox-" + crypto.randomUUID() + ".fifo", Attributes: { FifoQueue: "true", VisibilityTimeout: "30", RedrivePolicy: JSON.stringify({ deadLetterTargetArn: Attributes.QueueArn, maxReceiveCount: "2" }) } }))).QueueUrl;
     if (!queue) throw new Error("Fila ausente");
     const queueUrl = queue;
     const envelope = { messageId: "msg", type: "WagerTransactionRequested", occurredAt: new Date().toISOString(), data: { providerId: "test", externalTransactionId: "bet", idempotencyKey: "key", playerId: wallet.playerId, walletId: wallet.id, roundId: "round", gameId: "game", kind: "BET", money: { amount: "25.00", currency: "BRL" } } };
@@ -58,8 +64,13 @@ test("SQS inbox deduplicates committed messages and preserves conflicts without 
     const conflict = await send({ ...envelope, data: { ...envelope.data, idempotencyKey: "different" } });
     await expect(worker.handle(queueUrl, conflict)).rejects.toMatchObject({ code: "INBOX_MESSAGE_CONFLICT" });
     if (!conflict.ReceiptHandle) throw new Error("Receipt ausente");
-    await client.send(new ChangeMessageVisibilityCommand({ QueueUrl: queueUrl, ReceiptHandle: conflict.ReceiptHandle, VisibilityTimeout: 0 }));
-    expect((await client.send(new ReceiveMessageCommand({ QueueUrl: queueUrl, WaitTimeSeconds: 2 }))).Messages?.[0]?.MessageId).toBe(conflict.MessageId);
+    await worker.recover(queueUrl, conflict, new ApplicationError(ErrorCode.InboxMessageConflict, "conflict"));
+    const again = (await client.send(new ReceiveMessageCommand({ QueueUrl: queueUrl, WaitTimeSeconds: 2 }))).Messages?.[0];
+    expect(again?.MessageId).toBe(conflict.MessageId);
+    if (!again) throw new Error("Reentrega ausente");
+    await worker.recover(queueUrl, again, new ApplicationError(ErrorCode.InboxMessageConflict, "conflict"));
+    expect((await client.send(new ReceiveMessageCommand({ QueueUrl: queueUrl, WaitTimeSeconds: 2 }))).Messages ?? []).toHaveLength(0);
+    expect((await client.send(new ReceiveMessageCommand({ QueueUrl: dlq, WaitTimeSeconds: 5 }))).Messages?.[0]?.Body).toBe(conflict.Body);
     await uow.execute(async repos => {
       expect((await repos.wallets.findById(wallet.id))?.balance.toString()).toBe("75.00");
       expect((await repos.inbox.find(WAGER_CONSUMER, "msg"))?.payloadHash).toBe(original?.payloadHash);
@@ -69,7 +80,7 @@ test("SQS inbox deduplicates committed messages and preserves conflicts without 
   } finally {
     await worker?.onModuleDestroy();
     await orm?.close(true);
-    try { if (queue) await client.send(new DeleteQueueCommand({ QueueUrl: queue })); }
+    try { if (queue) await client.send(new DeleteQueueCommand({ QueueUrl: queue })); if (dlq) await client.send(new DeleteQueueCommand({ QueueUrl: dlq })); }
     finally { client.destroy(); try { await admin.em.fork().execute(`drop schema if exists ${schema} cascade`); } finally { await admin.close(true); } }
   }
 }, 30000);
