@@ -779,6 +779,8 @@ Em Linux/macOS, substitua a linha de cópia por test -f .env || cp .env.example 
 
 Se o MiniStack ainda estiver inicializando, aguarde a resposta de http://localhost:4566/_ministack/health e repita bun run setup:queues antes de iniciar a aplicação.
 
+Se alterar a porta do MiniStack, ajuste também `SQS_ENDPOINT`. Após iniciar a aplicação, consulte `GET /health/ready` para confirmar que o banco e as três filas estão disponíveis.
+
 O serviço HTTP escuta em http://127.0.0.1:3000 por padrão. O comando start inicia também o consumidor SQS e os workers de Outbox e referências. Use bun run dev para recarregamento durante desenvolvimento.
 
 ### Configuração
@@ -844,6 +846,10 @@ Invoke-RestMethod -Method Post "$base/wallets/$($wallet.id)/reconciliation"
 
 A consulta de ledger retorna items e nextCursor; utilize o valor de nextCursor na próxima chamada até receber null. O limite padrão é 50, máximo 100. As consultas de transação retornam o registro sem alterar seu estado.
 
+Resultado esperado do exemplo: saldo `75.00 BRL`, versão `2`, dois lançamentos no ledger (OPENING e BET), replay sem novo débito e reconciliação com `consistent: true` e diferença `0.00`.
+
+As submissões retornam HTTP 200 para operações processadas, 202 para pendências, 422 para rejeições de negócio, 409 para conflitos e 503 para indisponibilidade transitória reconhecida. O catálogo completo está na seção 8 do [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ### Mensageria
 
 Envie o envelope da seção 10 para a fila wager-transactions.fifo usando o SDK SQS apontado para SQS_ENDPOINT. Utilize walletId como MessageGroupId e uma identidade de envio como MessageDeduplicationId. O idempotencyKey fica em data; messageId identifica a mensagem para a Inbox. Os eventos são publicados em wager-events.fifo. Mensagens que esgotam o redrive ficam em wager-transactions-dlq.fifo.
@@ -859,7 +865,9 @@ bun test tests/integration --timeout 60000
 bun test --timeout 60000
 ```
 
-A suíte completa contém 76 testes, incluindo 56 unitários e 20 de integração, validados no ambiente local de desenvolvimento. Os testes de integração usam PostgreSQL e MiniStack reais, schemas/filas isolados ou rollback transacional. Não exigem a API principal em execução.
+A suíte completa contém 79 testes, incluindo 59 unitários e 20 de integração, aprovados no ambiente local de desenvolvimento. Os testes de integração usam PostgreSQL e MiniStack reais, schemas/filas isolados ou rollback transacional. Não exigem a API principal em execução.
+
+Também validei manualmente os contratos HTTP, regras financeiras, idempotência, referências fora de ordem e expiração, Inbox/Outbox/DLQ, concorrência, recuperação após interrupções do PostgreSQL e do SQS, reconciliação e observabilidade. A indisponibilidade do PostgreSQL revelou uma classificação incorreta de erro, corrigida e revalidada com retorno HTTP 503 e preservação da idempotência.
 
 Cenários específicos:
 

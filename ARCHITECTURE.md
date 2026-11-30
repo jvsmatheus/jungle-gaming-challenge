@@ -17,7 +17,7 @@ Este documento registra minhas decisões de projeto e as características da imp
 | Domain | Entidades, value objects e invariantes, sem dependência de frameworks ou ORM. |
 | Application | Orquestração dos casos de uso e contratos de dependências. |
 | Infrastructure | Implementações de persistência, mensageria e transações. |
-| Presentation | Controllers, DTOs, validação e delegação aos casos de uso. |
+| Presentation | Controllers, contratos de entrada e delegação aos casos de uso; validações compartilhadas na aplicação. |
 
 - Organizei o domínio financeiro no módulo wagering (wallets, transações, ledger e reconciliação), a integração de filas em messaging, os health checks em health, componentes realmente compartilhados em shared e configurações em config.
 - Escolhi os módulos NestJS como pontos de composição e injeção de dependências. A aplicação depende do domínio e de contratos, e a infraestrutura implementa esses contratos.
@@ -66,7 +66,7 @@ Estrutura implementada:
 | Docker Compose | Estável | Ambiente isolado e reproduzível. |
 
 - Preferi MikroORM a TypeORM pelo suporte explícito a Unit of Work e Identity Map; descartei LocalStack pela complexidade de licenciamento.
-- Preferi PostgreSQL 18 à major 19 recém-lançada, por maturidade, e Decimal.js a BigInt para evitar conversões manuais entre centavos e strings.
+- Preferi fixar PostgreSQL 18 para manter a versão validada no ambiente local e Decimal.js a BigInt para evitar conversões manuais entre centavos e strings.
 - Escolhi fixar versões e imagens, versionar bun.lock e package.json, usar instalações congeladas e externalizar configurações para facilitar a avaliação.
 - Reconheço que Bun e MiniStack possuem limitações de compatibilidade e que Decimal.js acrescenta uma dependência. Validei as versões fixadas e a integração local durante o setup.
 
@@ -85,7 +85,7 @@ Estrutura implementada:
 - Escolhi walletId como unidade de consistência e concorrência. Centralizei conceitualmente créditos e débitos na Wallet e deixei a coordenação entre entidades nos casos de uso.
 - Evitei carregar todo o histórico na Wallet; consultas de referências e ledger são responsabilidades dos repositórios.
 - Adotei factories estáticas, construtores não públicos e rehydrate separado para preservar invariantes sem repetir validações de transições em estados persistidos.
-- Separei DTOs e modelos de persistência do domínio; aceitei o custo dos mapeamentos explícitos em troca da independência do framework.
+- Separei contratos de entrada e modelos de persistência do domínio; aceitei o custo dos mapeamentos explícitos em troca da independência do framework.
 - Representei player, provider, game e round por identificadores, sem CRUDs adicionais.
 
 ### Ciclo de vida
@@ -95,7 +95,7 @@ Estrutura implementada:
 
 ## 4. Persistência
 
-- Escolhi cinco tabelas: wallets, wager_transactions, wallet_ledger_entries, inbox_messages e outbox_messages. Adotei UUIDs para IDs internos, snake_case e TIMESTAMPTZ.
+- Escolhi cinco tabelas de negócio: wallets, wager_transactions, wallet_ledger_entries, inbox_messages e outbox_messages, além de schema_migrations para controle de versões. Adotei UUIDs para IDs internos, snake_case e TIMESTAMPTZ.
 - Optei por NUMERIC(20,2) com moeda separada e conversão por strings entre persistência e Money. O limite positivo representável é 999999999999999999.99; escolhi precisão de 40 dígitos significativos no Decimal.js como margem conservadora para cálculos intermediários, sem ampliar o limite persistido. Optei por validar limites antes da persistência: INVALID_MONEY para entradas acima do limite e BALANCE_LIMIT_EXCEEDED para créditos que ultrapassem o saldo máximo.
 - Optei pela validação estrita de duas casas decimais nos contratos monetários, conforme o desafio. Descartei normalizar entradas com escala inválida para evitar divergências entre HTTP e SQS.
 - Escolhi migrations versionadas e reversíveis, executadas antes das réplicas, sem sincronização automática do schema.
@@ -179,6 +179,8 @@ Estrutura implementada:
 
 - Separei FailureCode (resultado persistido) de ErrorCode (contrato e fronteiras), com enums estáveis e Global Exception Filter no NestJS.
 - Escolhi preservar correlationId, evitar detalhes internos nas respostas e distinguir falhas recuperáveis de rejeições definitivas.
+- Separei falhas de conexão e indisponibilidade do PostgreSQL da contenção transacional. As primeiras retornam HTTP 503 ou permitem reentrega SQS, sem incrementar métricas de conflitos de locks. Incluí erros de conexão encapsulados pelo driver na classificação.
+- Mantive o retry SQL automático para contenção com rollback conhecido. Uma desconexão durante o commit pode deixar o resultado incerto; nesse caso, o reenvio com a mesma identidade idempotente evita duplicidade.
 
 | HTTP | Uso escolhido |
 |---|---|
@@ -306,7 +308,8 @@ Estrutura implementada:
 
 ### Validação e limitações remanescentes
 
-- Validei 76 testes no ambiente local de desenvolvimento, incluindo concorrência em três processos, recuperação após commit sem ACK, idempotência e reconciliação. O agente de desenvolvimento não conseguiu executar integrações por restrições de rede (EACCES); os resultados foram confirmados pelo desenvolvedor. Não realizei teste de carga nem validação em AWS real.
+- Validei 79 testes no ambiente local de desenvolvimento (59 unitários e 20 de integração), incluindo concorrência em três processos, recuperação após commit sem ACK, idempotência e reconciliação. Os resultados de integração foram confirmados no ambiente local, pois o ambiente do agente de desenvolvimento restringia conexões de rede (EACCES).
+- Concluí 14 etapas de validação manual, incluindo indisponibilidade do PostgreSQL e do SQS, recuperação automática, referências pendentes e expiração, reconciliação e observabilidade. Corrigi a classificação de indisponibilidade do PostgreSQL identificada durante esses testes e confirmei o comportamento após a correção. Não realizei teste de carga nem validação em AWS real.
 
 ### Paginação do ledger
 
@@ -315,8 +318,3 @@ Estrutura implementada:
 ### Métricas persistidas e locais
 
 - Diferenciei contadores locais de submissões e retries dos gauges consultados no PostgreSQL e no SQS durante a coleta. Os gauges de estado persistido, tamanho aproximado da DLQ e idade da Outbox representam recursos compartilhados; não devem ser somados entre réplicas. Sinalizei a disponibilidade de cada fonte para distinguir valores antigos de uma coleta atualizada.
-
-## Correção após validação manual de resiliência
-
-- Separei falhas de conexão e indisponibilidade do PostgreSQL da contenção transacional. As primeiras retornam HTTP 503 ou permitem reentrega SQS, sem incrementar métricas de conflitos de locks.
-- Mantive o retry SQL automático para contenção com rollback conhecido. Uma desconexão durante o commit pode deixar o resultado incerto; nesse caso, o reenvio com a mesma identidade idempotente evita duplicidade.
