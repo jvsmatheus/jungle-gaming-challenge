@@ -5,6 +5,7 @@ import { NestFactory } from "@nestjs/core";
 import { MikroORM } from "@mikro-orm/postgresql";
 import { createOrm, databaseOptions } from "../../src/shared/infrastructure/persistence/database";
 import { MikroOrmUnitOfWork } from "../../src/shared/infrastructure/persistence/unit-of-work";
+import { GetWallet } from "../../src/modules/wagering/application/get-wallet";
 import { CreateWallet } from "../../src/modules/wagering/application/create-wallet";
 import { WalletController } from "../../src/modules/wagering/presentation/wallet.controller";
 import { WagerTransactionStatus } from "../../src/modules/wagering/domain/wager-transaction";
@@ -31,7 +32,7 @@ test("POST /wallets creates zero and positive wallets atomically and conflicts o
     });
     orm = await MikroORM.init({ ...databaseOptions(), schema });
     const uow = new MikroOrmUnitOfWork(orm.em);
-    @Module({ controllers: [WalletController], providers: [{ provide: CreateWallet, useValue: new CreateWallet(uow) }] })
+    @Module({ controllers: [WalletController], providers: [{ provide: CreateWallet, useValue: new CreateWallet(uow) }, { provide: GetWallet, useValue: new GetWallet(uow) }] })
     class TestModule {}
     const app = await NestFactory.create(TestModule, { logger: false });
     try {
@@ -57,8 +58,23 @@ test("POST /wallets creates zero and positive wallets atomically and conflicts o
         expect((await repos.ledger.findByTransaction(created.id, opening.id))?.money.toString()).toBe("100.00");
         expect(await repos.wagers.findByExternalId("INTERNAL", "opening:" + zeroWallet.id)).toBeUndefined();
       });
+      const queried = await fetch(url + "/" + created.id.toUpperCase());
+      expect(queried.status).toBe(200);
+      expect(await queried.json()).toEqual(created);
+      const zeroQuery = await fetch(url + "/" + zeroWallet.id);
+      expect(zeroQuery.status).toBe(200);
+      expect(await zeroQuery.json()).toMatchObject({ balance: { amount: "0.00", currency: "BRL" }, version: 1 });
+      const missing = await fetch(url + "/" + crypto.randomUUID());
+      expect(missing.status).toBe(404);
+      expect(await missing.json()).toMatchObject({ code: "WALLET_NOT_FOUND" });
+      expect((await fetch(url + "/invalid")).status).toBe(400);
+      const exact = await post(crypto.randomUUID(), "999999999999999999.99");
+      expect(exact.status).toBe(201);
+      const exactWallet = await exact.json() as { id: string };
+      const exactQuery = await fetch(url + "/" + exactWallet.id);
+      expect(await exactQuery.json()).toMatchObject({ balance: { amount: "999999999999999999.99", currency: "BRL" } });
       const counts = await admin.em.fork().execute<{ count: string }[]>(`select count(*)::text as count from ${schema}.outbox_messages`);
-      expect(counts[0]?.count).toBe("2");
+      expect(counts[0]?.count).toBe("4");
       expect((await post(crypto.randomUUID(), "1.00", "USD")).status).toBe(400);
     } finally { await app.close(); }
   } finally {

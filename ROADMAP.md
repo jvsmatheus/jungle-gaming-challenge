@@ -19,7 +19,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 01 - Setup | DONE | 4/4 |
 | 02 - Domínio | DONE | 4/4 |
 | 03 — Persistência | DONE | 4/4 |
-| 04 — Carteiras | IN_PROGRESS | 0/2 |
+| 04 — Carteiras | IN_PROGRESS | 1/2 |
 | 05 — Processamento | PENDING | 0/4 |
 | 06 — HTTP e consultas | PENDING | 0/3 |
 | 07 — SQS e Inbox | PENDING | 0/2 |
@@ -28,7 +28,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 12/33 tarefas. Próxima: TASK-04.01.
+Total: 13/33 tarefas. Próxima: TASK-04.02.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -62,7 +62,7 @@ Depende de fase 02. Referências: README §§5–6, 8, 13; ARCHITECTURE §§4–
 
 Depende de fase 03. Referências: README §§6.2, 9; ARCHITECTURE §§3–5, 9.
 
-- [ ] **TASK-04.01 — Criar carteira (P0)** — Caso de uso e endpoint de criação, abertura positiva com transação e ledger, abertura zero sem movimento e conflito por duplicidade. Critério: criação atômica, versão inicial correta e testes de integração.
+- [x] **TASK-04.01 — Criar carteira (P0)** — Caso de uso e endpoint de criação, abertura positiva com transação e ledger, abertura zero sem movimento e conflito por duplicidade. Critério: criação atômica, versão inicial correta e testes de integração.
 - [ ] **TASK-04.02 — Consultar carteira (P1)** — Depende de 04.01. Contrato GET /wallets/:walletId e tratamento de inexistência. Critério: resposta fiel ao contrato e valores monetários exatos.
 
 ## Fase 05 — Processamento financeiro
@@ -166,3 +166,7 @@ TASK-03.04 - DONE: desenvolvedor confirmou validação do teste de concorrência
 TASK-04.01 - BLOCKED: caso de uso CreateWallet e POST /wallets, validação de contrato e moeda, abertura positiva com OPENING e ledger, eventos Outbox atômicos, conflito de unicidade e módulo de persistência. Teste HTTP com PostgreSQL real bloqueado por EACCES na porta 5433. Aguardando validação local.
 
 TASK-04.01 - Validação estática aprovada e 40 testes unitários passaram; corrigida tipagem do teste HTTP.
+
+TASK-04.01 - DONE: desenvolvedor confirmou todos os testes, incluindo integração HTTP e PostgreSQL.
+
+TASK-04.02 - BLOCKED: caso de uso GetWallet e GET /wallets/:walletId com validação de UUID, resposta monetária exata e WALLET_NOT_FOUND. Typecheck e 41 testes unitários passaram; teste HTTP ampliado para consulta de saldo zero, saldo máximo, inexistência e UUID inválido. Integração bloqueada por EACCES na porta 5433.
