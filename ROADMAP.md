@@ -18,8 +18,8 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 |---|---|---|
 | 01 - Setup | DONE | 4/4 |
 | 02 - Domínio | DONE | 4/4 |
-| 03 — Persistência | PENDING | 0/4 |
-| 04 — Carteiras | PENDING | 0/2 |
+| 03 — Persistência | DONE | 4/4 |
+| 04 — Carteiras | IN_PROGRESS | 0/2 |
 | 05 — Processamento | PENDING | 0/4 |
 | 06 — HTTP e consultas | PENDING | 0/3 |
 | 07 — SQS e Inbox | PENDING | 0/2 |
@@ -28,7 +28,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 11/33 tarefas. Próxima: TASK-03.04.
+Total: 12/33 tarefas. Próxima: TASK-04.01.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -56,7 +56,7 @@ Depende de fase 02. Referências: README §§5–6, 8, 13; ARCHITECTURE §§4–
 - [x] **TASK-03.01 — Modelos e migrations (P0)** — Criar mapeamentos, tabelas, relacionamentos e índices conforme arquitetura; migrations reversíveis. Critério: aplicar e reverter em banco de teste, preservar precisão monetária.
 - [x] **TASK-03.02 — Constraints e imutabilidade (P0)** — Depende de 03.01. Aplicar garantias no schema e privilégios restritos. Critério: testes reais de unicidade, não negatividade, reversões, abertura, ledger imutável e proteção dos estados terminais.
 - [x] **TASK-03.03 — Repositórios e Unit of Work (P0)** — Depende de 03.01. Implementar contratos e adaptadores, reidratação e contexto transacional isolado. Critério: operações de persistência e rollback comprovadas em PostgreSQL.
-- [ ] **TASK-03.04 — Controle transacional (P0)** — Depende de 03.02–03.03. Validar aquisição de locks, isolamento e retries conforme arquitetura. Critério: testes demonstram ausência de atualizações perdidas e recuperação de falhas transitórias.
+- [x] **TASK-03.04 — Controle transacional (P0)** — Depende de 03.02–03.03. Validar aquisição de locks, isolamento e retries conforme arquitetura. Critério: testes demonstram ausência de atualizações perdidas e recuperação de falhas transitórias.
 
 ## Fase 04 — Carteiras
 
@@ -160,3 +160,9 @@ TASK-03.03 - BLOCKED: contratos de repositórios, adaptadores MikroORM, mapeamen
 TASK-03.03 - DONE: desenvolvedor confirmou o teste de persistência e rollback dos cinco registros.
 
 TASK-03.04 - BLOCKED: Unit of Work com READ COMMITTED, lock_timeout configurável, bloqueios pessimistas por carteira e transação, exigência de lock para atualização da carteira e retry integral com Full Jitter para SQLSTATE 40P01, 55P03 e 40001. Typecheck e 38 testes unitários passaram. Teste de concorrência e recuperação de lock timeout em schema isolado bloqueado por EACCES na porta 5433. Instrumentação de logs e métricas será integrada na fase 09.
+
+TASK-03.04 - DONE: desenvolvedor confirmou validação do teste de concorrência e retry.
+
+TASK-04.01 - BLOCKED: caso de uso CreateWallet e POST /wallets, validação de contrato e moeda, abertura positiva com OPENING e ledger, eventos Outbox atômicos, conflito de unicidade e módulo de persistência. Teste HTTP com PostgreSQL real bloqueado por EACCES na porta 5433. Aguardando validação local.
+
+TASK-04.01 - Validação estática aprovada e 40 testes unitários passaram; corrigida tipagem do teste HTTP.
