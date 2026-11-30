@@ -26,9 +26,9 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 08 — Outbox e referências | DONE | 2/2 |
 | 09 — Observabilidade | DONE | 2/2 |
 | 10 — Validação distribuída | DONE | 4/4 |
-| 11 — Entrega | IN_PROGRESS | 1/2 |
+| 11 — Entrega | DONE | 2/2 |
 
-Total: 32/33 tarefas. Próxima: TASK-11.02.
+Total: 33/33 tarefas. Implementação e validação concluídas.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -117,7 +117,7 @@ Depende de fases 01–09. Referências: README §§8, 13–14.
 Depende de fases anteriores. Referências: README §14; AGENTS §§6–7.
 
 - [x] **TASK-11.01 — Instruções de execução (P1)** — Complementar README preservando a especificação original; documentar setup, configurações, migrations, comandos de execução e testes, exemplos e limitações. Atualizar arquitetura conforme implementação real.
-- [ ] **TASK-11.02 — Revisão final (P0)** — Conferir todos os requisitos e falhas eliminatórias, executar instalação reproduzível e validações finais, revisar arquivos sensíveis e estado do Git. Registrar explicitamente requisitos não atendidos e preparar entrega.
+- [x] **TASK-11.02 — Revisão final (P0)** — Conferir todos os requisitos e falhas eliminatórias, executar instalação reproduzível e validações finais, revisar arquivos sensíveis e estado do Git. Registrar explicitamente requisitos não atendidos e preparar entrega.
 
 ## Diferenciais opcionais
 
@@ -263,3 +263,5 @@ TASK-11.02 - BLOCKED: revisão final realizada sem mudanças no código da aplic
 - Limitações conhecidas: autenticação efetiva e diferenciais opcionais não implementados conforme escopo aprovado, entrega de eventos at-least-once, MiniStack não validado contra AWS real, métricas locais por instância e gauges compartilhados, ausência de teste de carga e validação de produção.
 - Nenhum requisito eliminatório identificado como não atendido na revisão estática e nos resultados locais anteriormente confirmados. A consistência entre tabelas depende da unidade transacional e é verificada por reconciliação; não há correção automática.
 - Não realizados commit, push, alteração de branch ou limpeza de dados pelo agente.
+
+TASK-11.02 - DONE: desenvolvedor confirmou a última execução integral da suíte (76 testes aprovados, nenhuma falha). Revisão final e roadmap concluídos. Entrega remota não executada.
