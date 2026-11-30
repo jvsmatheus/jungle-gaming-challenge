@@ -1,5 +1,7 @@
 # Technical Challenge — Distributed Wagering Processor
 
+> [Instruções para executar a solução](#15-execução-da-solução-entregue)
+
 ## Bem-vindo à Jungle Gaming 🦧
 
 A **Jungle Gaming** é uma software house especializada em iGaming — desenvolvemos plataformas de cassino online com tecnologia de ponta: NestJS, Bun, TanStack, DDD e arquitetura orientada a eventos. Somos apaixonados por engenharia de software e acreditamos que grandes produtos nascem de grandes times.
@@ -744,3 +746,145 @@ wallet.balance == saldo reconstruído pelo ledger
 ### Diferenciais opcionais
 
 Teste de carga também conta como diferencial. Se fizer, exponha como `bun run test:load` e registre ambiente, metodologia, throughput, p50/p95/p99, taxa de erro, conflitos de concorrência e outbox lag. Não há meta de RPS — a qualidade do experimento e a honestidade da análise pesam mais que o número bruto.
+---
+
+## 15. Execução da solução entregue
+
+Implementei um processador financeiro em monólito modular, com PostgreSQL como fonte de verdade e SQS emulado pelo MiniStack. Os contratos e requisitos das seções anteriores foram preservados. As decisões, alternativas e limitações estão em [ARCHITECTURE.md](ARCHITECTURE.md).
+
+### Pré-requisitos
+
+- Bun 1.4.5.
+- Docker Engine ou Docker Desktop, com Docker Compose v2.
+- Portas locais 3000, 5432 e 4566 disponíveis (configuráveis).
+
+Versões fixadas: NestJS 12.6.3, TypeScript 5.9.3 em modo estrito, MikroORM 7.2.10, PostgreSQL 18.7, MiniStack 1.5.37, AWS SDK SQS 3.1162.0, Decimal.js 10.6.0 e @prometheus-io/client 0.16.1.
+
+### Preparar o ambiente
+
+Na raiz do repositório:
+
+```powershell
+bun --version
+bun install --frozen-lockfile
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d --wait
+bun run migration:up
+bun run setup:queues
+bun run queues:list
+bun run start
+```
+
+Em Linux/macOS, substitua a linha de cópia por test -f .env || cp .env.example .env. Crie o arquivo .env apenas se ainda não existir. Se a porta 5432 estiver ocupada ou reservada, altere DB_PORT para 5433 no .env antes de iniciar os containers; a porta interna do PostgreSQL permanece 5432.
+
+Se o MiniStack ainda estiver inicializando, aguarde a resposta de http://localhost:4566/_ministack/health e repita bun run setup:queues antes de iniciar a aplicação.
+
+O serviço HTTP escuta em http://127.0.0.1:3000 por padrão. O comando start inicia também o consumidor SQS e os workers de Outbox e referências. Use bun run dev para recarregamento durante desenvolvimento.
+
+### Configuração
+
+O arquivo .env.example contém exclusivamente valores de desenvolvimento. O Bun carrega .env automaticamente; não faça commit desse arquivo nem utilize as credenciais de exemplo em produção.
+
+| Grupo | Variáveis principais | Padrão |
+|---|---|---|
+| HTTP | APP_HOST, APP_PORT | 127.0.0.1:3000 |
+| PostgreSQL | DB_HOST, DB_PORT, DB_NAME | localhost:5432/wagering |
+| Papéis do banco | DB_MIGRATION_USER/PASSWORD, DB_APP_USER/PASSWORD | migrator e aplicação separados |
+| SQS local | SQS_ENDPOINT, SQS_PORT, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY | localhost:4566, credenciais locais |
+| Filas FIFO | SQS_TRANSACTION_QUEUE, SQS_DLQ, SQS_EVENT_QUEUE | wager-transactions.fifo, wager-transactions-dlq.fifo, wager-events.fifo |
+| SQL | SQL_RETRY_ATTEMPTS, SQL_LOCK_TIMEOUT_MS, SQL_RETRY_BASE_MS, SQL_RETRY_MAX_MS | 3 tentativas, 2 s de lock, 100 ms–1 s |
+| SQS | SQS_MAX_RECEIVE_COUNT, SQS_VISIBILITY_TIMEOUT_SECONDS, SQS_LONG_POLL_SECONDS, SQS_RETRY_BASE_MS, SQS_RETRY_MAX_MS | 5 recebimentos, 30 s de visibilidade, 20 s de polling, 2–60 s |
+| Referências | REFERENCE_TTL_MS, REFERENCE_RETRY_BASE_MS, REFERENCE_RETRY_MAX_MS | 15 min, 1–60 s |
+| Outbox e workers | OUTBOX_RETRY_BASE_MS, OUTBOX_RETRY_MAX_MS, OUTBOX_BATCH_SIZE, WORKER_INTERVAL_MS | 1–60 s, lote 10, intervalo 1 s |
+
+### Migrations e filas
+
+- bun run migration:up aplica as versões pendentes (001, 002) e registra suas identidades em schema_migrations.
+- bun run migration:down reverte apenas a última versão aplicada; pode remover garantias e, ao reverter a 001, tabelas e dados. Utilize somente em banco descartável.
+- bun run setup:queues provisiona as três filas FIFO e configura o redrive para a DLQ. Execute antes de iniciar a aplicação; o provisionamento é repetível.
+- bun run queues:list lista as filas do emulador sem AWS CLI.
+
+Para parar a aplicação, use Ctrl+C. Para parar os containers preservando o volume do PostgreSQL, use docker compose stop.
+
+### Exemplo HTTP (PowerShell)
+
+Em outro terminal, crie uma carteira e submeta uma aposta. Os valores são strings decimais, com exatamente duas casas.
+
+```powershell
+$base = "http://127.0.0.1:3000"
+$player = [guid]::NewGuid().ToString()
+$wallet = Invoke-RestMethod -Method Post -Uri "$base/wallets" -ContentType "application/json" -Body (@{
+    playerId = $player
+    initialBalance = @{ amount = "100.00"; currency = "BRL" }
+} | ConvertTo-Json -Depth 5)
+
+$external = [guid]::NewGuid().ToString()
+$payload = @{
+    providerId = "provider-a"
+    externalTransactionId = $external
+    playerId = $player
+    walletId = $wallet.id
+    roundId = "round-1"
+    gameId = "game-1"
+    kind = "BET"
+    money = @{ amount = "25.00"; currency = "BRL" }
+} | ConvertTo-Json -Depth 5
+
+$headers = @{ "Idempotency-Key" = "provider-a:$external" }
+$result = Invoke-RestMethod -Method Post -Uri "$base/wagering/transactions" -ContentType "application/json" -Headers $headers -Body $payload
+$result
+# Repetir a mesma operação: idempotentReplay = true; saldo permanece 75.00.
+Invoke-RestMethod -Method Post -Uri "$base/wagering/transactions" -ContentType "application/json" -Headers $headers -Body $payload
+Invoke-RestMethod "$base/wallets/$($wallet.id)"
+Invoke-RestMethod "$base/wagering/transactions/$($result.transactionId)"
+Invoke-RestMethod "$base/providers/provider-a/wagering/transactions/$external"
+Invoke-RestMethod "$base/wallets/$($wallet.id)/ledger?limit=10"
+Invoke-RestMethod -Method Post "$base/wallets/$($wallet.id)/reconciliation"
+```
+
+A consulta de ledger retorna items e nextCursor; utilize o valor de nextCursor na próxima chamada até receber null. O limite padrão é 50, máximo 100. As consultas de transação retornam o registro sem alterar seu estado.
+
+### Mensageria
+
+Envie o envelope da seção 10 para a fila wager-transactions.fifo usando o SDK SQS apontado para SQS_ENDPOINT. Utilize walletId como MessageGroupId e uma identidade de envio como MessageDeduplicationId. O idempotencyKey fica em data; messageId identifica a mensagem para a Inbox. Os eventos são publicados em wager-events.fifo. Mensagens que esgotam o redrive ficam em wager-transactions-dlq.fifo.
+
+### Testes e múltiplas instâncias
+
+Com os containers em execução, migrations e filas provisionadas:
+
+```powershell
+bun run typecheck
+bun test tests/unit --timeout 20000
+bun test tests/integration --timeout 60000
+bun test --timeout 60000
+```
+
+A suíte completa contém 76 testes, incluindo 56 unitários e 20 de integração, validados no ambiente local de desenvolvimento. Os testes de integração usam PostgreSQL e MiniStack reais, schemas/filas isolados ou rollback transacional. Não exigem a API principal em execução.
+
+Cenários específicos:
+
+```powershell
+bun test tests/integration/wager-concurrency.test.ts --timeout 60000
+bun test tests/integration/recovery-process.test.ts tests/integration/reference-worker.test.ts --timeout 60000
+bun test tests/integration/outbox-publisher.test.ts
+```
+
+O primeiro executa 50 submissões idênticas em três processos Bun, disputa de saldo e reconciliação. O segundo verifica interrupção após commit antes do ACK, reentrega e publicação após reinício. Para iniciar três réplicas completas manualmente, use três terminais, o mesmo .env e portas HTTP distintas:
+
+```powershell
+# Terminal 1
+$env:APP_PORT = "3000"; bun run start
+# Terminal 2
+$env:APP_PORT = "3001"; bun run start
+# Terminal 3
+$env:APP_PORT = "3002"; bun run start
+```
+
+### Observabilidade e limitações
+
+- GET /health/live: disponibilidade do processo.
+- GET /health/ready: disponibilidade do PostgreSQL e das filas; HTTP 503 se indisponíveis.
+- GET /metrics: métricas Prometheus em texto. Contadores locais são por instância; gauges persistidos representam recursos compartilhados.
+- Logs JSON com identificadores de correlação, sem payload financeiro completo.
+
+A aplicação não possui autenticação efetiva (AuthGuard é ponto de extensão), não deve ser exposta publicamente e utiliza apenas BRL no contrato operacional. A entrega SQS é at-least-once; consumidores de eventos devem deduplicar por eventId. O MiniStack não substitui certificação de comportamento em AWS real. Não foram incluídos teste de carga, conversão cambial ou dashboard, e não há alegação de prontidão para produção.

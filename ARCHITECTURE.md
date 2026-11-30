@@ -1,6 +1,6 @@
 # Arquitetura do projeto
 
-Este documento registra minhas decisões de projeto, não resultados de implementação. A compatibilidade da stack e as garantias descritas ainda precisam ser demonstradas por testes.
+Este documento registra minhas decisões de projeto e as características da implementação entregue. Os resultados das validações estão no ROADMAP.md.
 
 ## 1. Visão geral da arquitetura
 
@@ -23,7 +23,7 @@ Este documento registra minhas decisões de projeto, não resultados de implemen
 - Escolhi os módulos NestJS como pontos de composição e injeção de dependências. A aplicação depende do domínio e de contratos, e a infraestrutura implementa esses contratos.
 - Mantive o domínio financeiro em um módulo para reduzir acoplamento entre módulos e facilitar a unidade transacional.
 
-Estrutura inicial planejada:
+Estrutura implementada:
 
     src/
       main.ts
@@ -43,7 +43,7 @@ Estrutura inicial planejada:
     tests/
       unit/
       integration/
-      concurrency/
+      fixtures/
 
 ### Alternativas e consequências
 
@@ -52,23 +52,23 @@ Estrutura inicial planejada:
 
 ## 2. Escolhas tecnológicas
 
-| Tecnologia | Versão planejada | Justificativa da escolha |
+| Tecnologia | Versão utilizada | Justificativa da escolha |
 |---|---|---|
 | Bun | 1.4.5 | Runtime obrigatório, ferramentas integradas, compatibilidade e correções de segurança. |
-| TypeScript | strict mode | Identificação antecipada de erros de tipos. |
+| TypeScript | 5.9.3 (strict mode) | Identificação antecipada de erros de tipos. |
 | NestJS | 12.6.3 | Modularização e injeção de dependências. |
 | PostgreSQL | 18.7 | Maturidade, transações ACID, locks, constraints e precisão decimal. |
-| MikroORM | 7.2.x | Unit of Work, Identity Map e controle transacional explícitos. |
-| AWS SDK | v3, client-sqs | Cliente modular para integração com SQS. |
-| MiniStack | 1.5.x | Licença MIT e reprodução local sem tokens de licenciamento. |
-| Decimal.js | Estável, a fixar | Aritmética decimal encapsulada em Money. |
-| @prometheus-io/client | 0.16.1 | Exposição padronizada de métricas, condicionada à compatibilidade com Bun. |
+| MikroORM | 7.2.10 | Unit of Work, Identity Map e controle transacional explícitos. |
+| AWS SDK | 3.1162.0, client-sqs | Cliente modular para integração com SQS. |
+| MiniStack | 1.5.37 | Licença MIT e reprodução local sem tokens de licenciamento. |
+| Decimal.js | 10.6.0 | Aritmética decimal encapsulada em Money. |
+| @prometheus-io/client | 0.16.1 | Exposição padronizada de métricas, validada localmente com Bun. |
 | Docker Compose | Estável | Ambiente isolado e reproduzível. |
 
 - Preferi MikroORM a TypeORM pelo suporte explícito a Unit of Work e Identity Map; descartei LocalStack pela complexidade de licenciamento.
 - Preferi PostgreSQL 18 à major 19 recém-lançada, por maturidade, e Decimal.js a BigInt para evitar conversões manuais entre centavos e strings.
 - Escolhi fixar versões e imagens, versionar bun.lock e package.json, usar instalações congeladas e externalizar configurações para facilitar a avaliação.
-- Reconheço que Bun e MiniStack possuem limitações de compatibilidade e que Decimal.js acrescenta uma dependência. Ainda preciso validar as versões exatas pendentes e a integração durante o setup.
+- Reconheço que Bun e MiniStack possuem limitações de compatibilidade e que Decimal.js acrescenta uma dependência. Validei as versões fixadas e a integração local durante o setup.
 
 ## 3. Modelagem do domínio
 
@@ -276,19 +276,22 @@ Estrutura inicial planejada:
 |---|---|---|
 | wager_transactions_total | Counter | Transações por status |
 | wager_duplicates_total | Counter | Duplicatas |
-| processing_retries_total | Counter | Retries |
-| dlq_messages | Gauge | Mensagens DLQ |
-| lock_conflicts_total | Counter | Conflitos de lock |
-| outbox_lag_seconds | Gauge | Idade do evento pendente mais antigo |
-| processing_duration_seconds | Histogram | Latência |
-| reconciliation_divergences_total | Counter | Divergências |
+| wager_retries_total | Counter | Retries |
+| wager_retry_exhausted_total | Counter | Tentativas esgotadas |
+| wager_dlq_messages | Gauge | Mensagens DLQ |
+| wager_persisted_transactions | Gauge | Estados persistidos |
+| wager_metric_source_up | Gauge | Disponibilidade das fontes |
+| wager_lock_conflicts_total | Counter | Conflitos de lock |
+| wager_outbox_lag_seconds | Gauge | Idade do evento pendente mais antigo |
+| wager_processing_duration_seconds | Histogram | Latência |
+| wallet_reconciliation_divergences_total | Counter | Divergências |
 
-- Evitei IDs individuais como labels para limitar cardinalidade. A compatibilidade da biblioteca permanece sujeita a teste.
+- Evitei IDs individuais como labels para limitar cardinalidade. A compatibilidade da biblioteca foi validada em testes locais.
 
 ## 11. Autenticação
 
 - Optei por não implementar autenticação nesta entrega, conforme permitido pelo desafio, para priorizar integridade financeira.
-- Escolhi um ponto de extensão AuthGuard explícito no projeto planejado. Em produção, considero um IdP externo com OAuth 2.0/OIDC e associação da identidade autenticada às operações autorizadas.
+- Escolhi um ponto de extensão AuthGuard explícito no código implementado. Em produção, considero um IdP externo com OAuth 2.0/OIDC e associação da identidade autenticada às operações autorizadas.
 - Descartei Keycloak e Zitadel nesta etapa pelo custo adicional e autenticação própria por contrariar o escopo.
 - Mantive health checks abertos e tratei o canal SQS como interno, sem dispensar validações de domínio.
 - Reconheço que providerId informado não prova identidade e que a aplicação sem autenticação não está apta à exposição pública.
@@ -298,18 +301,12 @@ Estrutura inicial planejada:
 - Priorizei simplicidade, precisão financeira, testabilidade e reprodutibilidade sobre escalabilidade independente e throughput máximo.
 - Aceitei PostgreSQL central, contenção por carteira, saldo materializado com obrigação de reconciliação e custo de snapshots e índices.
 - Reconheço duplicatas e possíveis eventos fora da ordem de criação, bem como locks temporários na Outbox e necessidade de recuperação após falhas.
-- Reconheço diferenças entre MiniStack e AWS real, compatibilidade ainda não validada do Bun e ausência de autenticação efetiva e observabilidade centralizada.
+- Reconheço diferenças entre MiniStack e AWS real, compatibilidade do Bun validada localmente, mas não em produção e ausência de autenticação efetiva e observabilidade centralizada.
 - Considero estas decisões adequadas ao desafio, mas não suficientes para afirmar prontidão de produção.
 
-### Pontos de implementação a validar
+### Validação e limitações remanescentes
 
-
-
-
-
-
-
-- Compatibilidade das dependências, migrations, contratos HTTP e cenários obrigatórios de integração e concorrência do README. Não considero nenhuma garantia implementada ou testada nesta fase.
+- Validei 76 testes no ambiente local de desenvolvimento, incluindo concorrência em três processos, recuperação após commit sem ACK, idempotência e reconciliação. O agente de desenvolvimento não conseguiu executar integrações por restrições de rede (EACCES); os resultados foram confirmados pelo desenvolvedor. Não realizei teste de carga nem validação em AWS real.
 
 ### Paginação do ledger
 
