@@ -49,6 +49,7 @@ test("concurrent wagers preserve funds, ledger, original snapshots and event uni
     expect(new Set(replays.map(r => r.transactionId)).size).toBe(1);
     expect(replays.every(r => r.status === WagerTransactionStatus.Processed && r.balance?.amount === "75.00")).toBe(true);
     await Promise.all([
+      ...Array.from({ length: 10 }, (_, i) => units[i % units.length].execute(async repos => { expect((await repos.wallets.reconcile(wallet.id))?.consistent).toBe(true); })),
       processors[0].execute(request(wallet, "credit-a", "10.00", "WIN"), "credit-a"),
       processors[2].execute(request(other, "credit-b", "5.00", "WIN"), "credit-b"),
     ]);

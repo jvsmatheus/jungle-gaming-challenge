@@ -7,6 +7,7 @@ import { createOrm, databaseOptions } from "../../src/shared/infrastructure/pers
 import { MikroOrmUnitOfWork } from "../../src/shared/infrastructure/persistence/unit-of-work";
 import { GetWallet } from "../../src/modules/wagering/application/get-wallet";
 import { ProcessWager } from "../../src/modules/wagering/application/process-wager";
+import { ReconcileWallet } from "../../src/modules/wagering/application/reconcile-wallet";
 import { GetLedger, GetWager } from "../../src/modules/wagering/application/queries";
 import { WagerController, ProviderWagerController } from "../../src/modules/wagering/presentation/wager.controller";
 import { CreateWallet } from "../../src/modules/wagering/application/create-wallet";
@@ -35,7 +36,8 @@ test("HTTP wallet and wager contracts preserve balances and idempotency", async 
     });
     orm = await MikroORM.init({ ...databaseOptions(), schema });
     const uow = new MikroOrmUnitOfWork(orm.em);
-    @Module({ controllers: [WalletController, WagerController, ProviderWagerController], providers: [{ provide: CreateWallet, useValue: new CreateWallet(uow) }, { provide: GetWallet, useValue: new GetWallet(uow) }, { provide: ProcessWager, useValue: new ProcessWager(uow) }, { provide: GetLedger, useValue: new GetLedger(uow) }, { provide: GetWager, useValue: new GetWager(uow) }] })
+    const divergences: string[] = [];
+    @Module({ controllers: [WalletController, WagerController, ProviderWagerController], providers: [{ provide: CreateWallet, useValue: new CreateWallet(uow) }, { provide: GetWallet, useValue: new GetWallet(uow) }, { provide: ProcessWager, useValue: new ProcessWager(uow) }, { provide: GetLedger, useValue: new GetLedger(uow) }, { provide: GetWager, useValue: new GetWager(uow) }, { provide: ReconcileWallet, useValue: new ReconcileWallet(uow, { divergence: id => divergences.push(id) }) }] })
     class TestModule {}
     const app = await NestFactory.create(TestModule, { logger: false });
     try {
@@ -127,6 +129,19 @@ test("HTTP wallet and wager contracts preserve balances and idempotency", async 
       expect(invalidCursor.status).toBe(400);
       expect(await invalidCursor.json()).toMatchObject({ code: "INVALID_CURSOR" });
       expect((await fetch(ledgerUrl + "?limit=0")).status).toBe(400);
+      const reconcile = (id: string) => fetch(url + "/" + id + "/reconciliation", { method: "POST" });
+      const consistent = await reconcile(created.id);
+      expect(consistent.status).toBe(200);
+      expect(await consistent.json()).toMatchObject({ storedBalance: { amount: "75.00" }, calculatedBalance: { amount: "75.00" }, difference: { amount: "0.00" }, consistent: true, checkedEntries: 2 });
+      expect(await (await reconcile(zeroWallet.id)).json()).toMatchObject({ calculatedBalance: { amount: "0.00" }, consistent: true, checkedEntries: 0 });
+      expect((await reconcile(crypto.randomUUID())).status).toBe(404);
+      // Divergência artificial somente no schema descartável do teste.
+      await admin.em.fork().execute(`update ${schema}.wallets set balance = 74.00 where id = ?`, [created.id]);
+      const inconsistent = await reconcile(created.id);
+      expect(inconsistent.status).toBe(200);
+      expect(await inconsistent.json()).toMatchObject({ storedBalance: { amount: "74.00" }, calculatedBalance: { amount: "75.00" }, difference: { amount: "-1.00" }, consistent: false, checkedEntries: 2 });
+      expect(divergences).toEqual([created.id]);
+      expect(await (await fetch(url + "/" + created.id)).json()).toMatchObject({ balance: { amount: "74.00" }, version: 2 });
     } finally { await app.close(); }
   } finally {
     await orm?.close(true);

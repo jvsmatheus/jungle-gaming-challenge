@@ -2,7 +2,7 @@ import { IsolationLevel, LockMode } from "@mikro-orm/core";
 import { loadEnvironment } from "../../../config/environment";
 import { retrySql, type SqlRetryPolicy } from "./sql-retry";
 import type { EntityManager } from "@mikro-orm/postgresql";
-import type { Repositories, UnitOfWork } from "../../application/unit-of-work";
+import type { Repositories, UnitOfWork, WalletReconciliation } from "../../application/unit-of-work";
 import { walletMapper, wagerMapper, ledgerMapper, inboxMapper, outboxMapper } from "./mappers";
 import { WalletRecordSchema, WagerTransactionRecordSchema, LedgerEntryRecordSchema, InboxMessageRecordSchema, OutboxMessageRecordSchema } from "./models";
 
@@ -14,6 +14,27 @@ export function createRepositories(em: EntityManager): Repositories {
   const lockedWallets = new Set<string>();
   return {
     wallets: {
+      async reconcile(id) {
+        const schema = em.schema ?? em.config.getSchema();
+        const prefix = schema ? '"' + schema.replaceAll('"', '""') + '".' : "";
+        // Um único snapshot SQL compara o saldo materializado e a soma exata do ledger.
+        const rows = await em.execute<(Omit<WalletReconciliation, "checkedEntries"> & { checkedEntries: string })[]>(`
+          select w.id as "walletId", w.currency, w.balance::text as "storedBalance",
+                 a.total::text as "calculatedBalance", (w.balance - a.total)::text as difference,
+                 w.balance = a.total as consistent, a.entries::text as "checkedEntries"
+          from ${prefix}wallets w
+          cross join lateral (
+            select coalesce(sum(case when direction = 'CREDIT' then amount else -amount end), 0.00) as total,
+                   count(*) as entries
+            from ${prefix}wallet_ledger_entries where wallet_id = w.id
+          ) a where w.id = ?
+        `, [id]);
+        const row = rows[0];
+        if (!row) return undefined;
+        const checkedEntries = Number(row.checkedEntries);
+        if (!Number.isSafeInteger(checkedEntries)) throw new Error("Contagem de ledger excede limite seguro");
+        return { ...row, checkedEntries };
+      },
       async findByIdForUpdate(id) {
         const row = await em.findOne(WalletRecordSchema, { id }, { refresh: true, lockMode: LockMode.PESSIMISTIC_WRITE });
         if (row) lockedWallets.add(row.id);

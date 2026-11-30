@@ -4,7 +4,10 @@ import type { WalletLedgerEntry } from "../../modules/wagering/domain/wallet-led
 import type { InboxMessage } from "../../modules/messaging/domain/inbox-message";
 import type { OutboxMessage } from "../../modules/messaging/domain/outbox-message";
 
+export interface WalletReconciliation { walletId: string; currency: string; storedBalance: string; calculatedBalance: string; difference: string; consistent: boolean; checkedEntries: number }
+
 export interface WalletRepository {
+  reconcile(id: string): Promise<WalletReconciliation | undefined>;
   findByIdForUpdate(id: string): Promise<Wallet | undefined>;
   findById(id: string): Promise<Wallet | undefined>;
   findByPlayer(playerId: string, currency: string): Promise<Wallet | undefined>;
