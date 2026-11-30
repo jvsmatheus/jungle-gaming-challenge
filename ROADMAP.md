@@ -24,11 +24,11 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 06 — HTTP e consultas | DONE | 3/3 |
 | 07 — SQS e Inbox | DONE | 2/2 |
 | 08 — Outbox e referências | DONE | 2/2 |
-| 09 — Observabilidade | IN_PROGRESS | 0/2 |
+| 09 — Observabilidade | IN_PROGRESS | 1/2 |
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 25/33 tarefas. Próxima: TASK-09.01.
+Total: 26/33 tarefas. Próxima: TASK-09.02.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -100,7 +100,7 @@ Depende de fase 05. Referências: README §§7.1, 11; ARCHITECTURE §§5, 7, 9.
 
 Depende de fases 06–08; instrumentar incrementalmente desde o setup. Referências: README §12; ARCHITECTURE §10.
 
-- [ ] **TASK-09.01 — Logs e health (P1)** — Logs JSON com identificadores aplicáveis e sem dados sensíveis; endpoints de liveness/readiness. Critério: distinção de disponibilidade do processo e dependências, HTTP 503 quando aplicável.
+- [x] **TASK-09.01 — Logs e health (P1)** — Logs JSON com identificadores aplicáveis e sem dados sensíveis; endpoints de liveness/readiness. Critério: distinção de disponibilidade do processo e dependências, HTTP 503 quando aplicável.
 - [ ] **TASK-09.02 — Métricas (P1)** — Expor /metrics com transações/status, duplicatas, retries, DLQ, conflitos de lock, outbox lag, duração e divergências. Critério: indicadores observáveis em testes, sem labels de alta cardinalidade.
 
 ## Fase 10 — Validação integrada e distribuída
@@ -220,3 +220,7 @@ TASK-08.02 - BLOCKED: worker de referências pendentes com seleção sem lock, w
 TASK-08.02 - DONE: desenvolvedor confirmou testes do worker de referências.
 
 TASK-09.01 - BLOCKED: logs JSON NestJS sem payload financeiro, identificadores de resultado HTTP/SQS, endpoints abertos health/live e health/ready com PostgreSQL e três filas SQS, timeouts e HTTP 503. Typecheck e 53 testes unitários passaram. Teste HTTP real bloqueado por EACCES na conexão local.
+
+TASK-09.01 - DONE: desenvolvedor confirmou teste HTTP dos health checks.
+
+TASK-09.02 - BLOCKED: endpoint /metrics, contadores e histogramas por status/origem, retries, contenção, divergências, gauges de estado persistido, DLQ e Outbox lag sem labels de alta cardinalidade. Typecheck e 54 testes unitários passaram; teste HTTP real bloqueado por EACCES. Gauges compartilhados documentados no ARCHITECTURE.md.

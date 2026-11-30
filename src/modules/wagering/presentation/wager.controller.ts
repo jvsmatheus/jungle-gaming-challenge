@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Headers, Inject, Logger, Post, Req, Res, UseFilters, UseGuards } from "@nestjs/common";
+import { transactions, duplicates, processingDuration } from "../../../shared/infrastructure/observability/metrics";
 import { GetWager } from "../application/queries";
 import { ProcessWager } from "../application/process-wager";
 import { WagerTransactionStatus } from "../domain/wager-transaction";
@@ -33,7 +34,10 @@ export class WagerController {
     @Res({ passthrough: true }) response: { status(code: number): unknown },
   ) {
     const id = correlationId(request);
-    const result = await this.processWager.execute(body, key, id);
+    const stop = processingDuration.startTimer({ source: "http" });
+    let result: Awaited<ReturnType<ProcessWager["execute"]>>;
+    try { result = await this.processWager.execute(body, key, id); } finally { stop(); }
+    if (result.idempotentReplay) duplicates.inc({ source: "http" }); else transactions.inc({ status: result.status });
     const identity = body as { walletId: string; providerId: string };
     this.logger.log({ walletId: identity.walletId.toLowerCase(), providerId: identity.providerId, event: "wager_http_result", correlationId: id, transactionId: result.transactionId, status: result.status, idempotentReplay: result.idempotentReplay });
     response.status(wagerHttpStatus(result.status));

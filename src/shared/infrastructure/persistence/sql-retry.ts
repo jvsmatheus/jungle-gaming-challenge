@@ -1,3 +1,4 @@
+import { retries, lockConflicts, exhaustedRetries } from "../observability/metrics";
 export interface SqlRetryPolicy {
   attempts: number;
   lockTimeoutMs: number;
@@ -21,7 +22,10 @@ export async function retrySql<T>(
     try {
       return await operation();
     } catch (error) {
-      if (!isTransientSqlError(error) || attempt >= policy.attempts) throw error;
+      if (!isTransientSqlError(error)) throw error;
+      lockConflicts.inc();
+      if (attempt >= policy.attempts) { exhaustedRetries.inc({ source: "sql" }); throw error; }
+      retries.inc({ source: "sql" });
       const cap = Math.min(policy.retry.maxMs, policy.retry.baseMs * 2 ** (attempt - 1));
       await sleep(Math.floor(random() * cap));
     }

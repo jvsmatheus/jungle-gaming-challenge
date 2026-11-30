@@ -3,6 +3,7 @@ import { Logger, type OnModuleDestroy } from "@nestjs/common";
 import { loadEnvironment } from "../../../config/environment";
 import { ApplicationError } from "../../../shared/application/error-code";
 import type { ConsumeWager } from "../application/consume-wager";
+import { transactions, duplicates, retries, exhaustedRetries, processingDuration } from "../../../shared/infrastructure/observability/metrics";
 import { classifyMessageFailure, retryVisibilitySeconds } from "./message-recovery";
 
 export class SqsWagerConsumer implements OnModuleDestroy {
@@ -28,7 +29,10 @@ export class SqsWagerConsumer implements OnModuleDestroy {
         .finally(() => { extending = undefined; });
     }, Math.max(100, Math.floor(this.config.visibilitySeconds * 1000 / 2)));
     try {
-      const outcome = await this.consumer.execute(message.Body);
+      const stop = processingDuration.startTimer({ source: "sqs" });
+      const outcome = await this.consumer.execute(message.Body).finally(stop);
+      if (outcome.duplicate || outcome.idempotentReplay) duplicates.inc({ source: "sqs" });
+      else if (outcome.status) transactions.inc({ status: outcome.status });
       this.logger.log({ event: "wager_sqs_committed", ...outcome });
     } finally {
       clearInterval(timer);
@@ -42,6 +46,8 @@ export class SqsWagerConsumer implements OnModuleDestroy {
     const classification = classifyMessageFailure(error);
     const count = Number(message.Attributes?.ApproximateReceiveCount ?? "1");
     const attempt = Number.isSafeInteger(count) && count > 0 ? count : 1;
+    if (classification === "TRANSIENT" && attempt < this.config.receiveCount) retries.inc({ source: "sqs" });
+    if (attempt >= this.config.receiveCount) exhaustedRetries.inc({ source: "sqs" });
     const delay = classification === "TRANSIENT" && attempt < this.config.receiveCount
       ? retryVisibilitySeconds(attempt, this.config.retry) : 0;
     this.logger.warn({ event: "wager_message_unacknowledged", messageId: message.MessageId, classification, attempt, code: error instanceof ApplicationError ? error.code : "PROCESSING_FAILURE" });

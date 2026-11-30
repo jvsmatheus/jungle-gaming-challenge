@@ -2,6 +2,7 @@ import { SQSClient, GetQueueUrlCommand, SendMessageCommand } from "@aws-sdk/clie
 import { Logger, type OnModuleDestroy } from "@nestjs/common";
 import { loadEnvironment } from "../../../config/environment";
 import type { UnitOfWork } from "../../../shared/application/unit-of-work";
+import { retries } from "../../../shared/infrastructure/observability/metrics";
 import { PublishOutbox, type EventPublisher } from "../application/publish-outbox";
 import type { OutboxMessage } from "../domain/outbox-message";
 
@@ -30,7 +31,7 @@ export class OutboxWorker implements OnModuleDestroy {
   private running?: Promise<void>;
   private wake?: () => void;
   constructor(uow: UnitOfWork) {
-    this.useCase = new PublishOutbox(uow, this.publisher, this.config.outbox.batchSize, this.config.outbox.retry, message => this.logger.warn({ event: "outbox_retry_scheduled", eventId: message.id, attempt: message.attempts }));
+    this.useCase = new PublishOutbox(uow, this.publisher, this.config.outbox.batchSize, this.config.outbox.retry, message => { retries.inc({ source: "outbox" }); this.logger.warn({ event: "outbox_retry_scheduled", eventId: message.id, attempt: message.attempts }); });
   }
   start(): void { if (!this.stopped) this.running ??= this.run(); }
   private async run(): Promise<void> {

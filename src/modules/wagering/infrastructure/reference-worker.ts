@@ -2,6 +2,7 @@ import { Logger, type OnModuleDestroy } from "@nestjs/common";
 import { loadEnvironment } from "../../../config/environment";
 import type { UnitOfWork } from "../../../shared/application/unit-of-work";
 import type { ProcessWager } from "../application/process-wager";
+import { retries } from "../../../shared/infrastructure/observability/metrics";
 import { RetryReferences } from "../application/retry-references";
 
 export class ReferenceWorker implements OnModuleDestroy {
@@ -11,7 +12,7 @@ export class ReferenceWorker implements OnModuleDestroy {
   private stopped = false;
   private running?: Promise<void>;
   private wake?: () => void;
-  constructor(uow: UnitOfWork, processor: ProcessWager) { this.useCase = new RetryReferences(uow, processor, this.config.references, undefined, undefined, id => this.logger.warn({ event: "reference_retry_failed", transactionId: id })); }
+  constructor(uow: UnitOfWork, processor: ProcessWager) { this.useCase = new RetryReferences(uow, processor, this.config.references, undefined, undefined, id => { retries.inc({ source: "reference" }); this.logger.warn({ event: "reference_retry_failed", transactionId: id }); }, () => retries.inc({ source: "reference" })); }
   start(): void { if (!this.stopped) this.running ??= this.run(); }
   private async run(): Promise<void> {
     while (!this.stopped) {

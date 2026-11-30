@@ -10,7 +10,7 @@ export function referenceDelay(attempts: number, retry: ReferencePolicy["retry"]
 
 export class RetryReferences {
   constructor(private readonly uow: UnitOfWork, private readonly processor: ProcessWager,
-    private readonly policy: ReferencePolicy, private readonly clock = () => new Date(), private readonly random = Math.random, private readonly onFailure: (id: string) => void = () => {}) {}
+    private readonly policy: ReferencePolicy, private readonly clock = () => new Date(), private readonly random = Math.random, private readonly onFailure: (id: string) => void = () => {}, private readonly onRetry: () => void = () => {}) {}
 
   async runBatch(limit = 10): Promise<number> {
     const now = this.clock();
@@ -41,6 +41,7 @@ export class RetryReferences {
       if (wager.status === WagerTransactionStatus.PendingReference) {
         const next = new Date(Math.min(now.getTime() + referenceDelay(schedule.attempts, this.policy.retry, this.random), wager.createdAt.getTime() + this.policy.ttlMs));
         await repos.wagers.scheduleReference(wager.id, schedule.attempts + 1, next);
+        this.onRetry();
       }
       return true;
     });
