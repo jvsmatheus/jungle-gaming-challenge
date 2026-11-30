@@ -142,6 +142,11 @@ test("HTTP wallet and wager contracts preserve balances and idempotency", async 
       expect(await inconsistent.json()).toMatchObject({ storedBalance: { amount: "74.00" }, calculatedBalance: { amount: "75.00" }, difference: { amount: "-1.00" }, consistent: false, checkedEntries: 2 });
       expect(divergences).toEqual([created.id]);
       expect(await (await fetch(url + "/" + created.id)).json()).toMatchObject({ balance: { amount: "74.00" }, version: 2 });
+      // Restaura apenas a alteração artificial do teste de divergência.
+      await admin.em.fork().execute(`update ${schema}.wallets set balance = 75.00 where id = ?`, [created.id]);
+      for (const id of [created.id, zeroWallet.id, exactWallet.id]) {
+        expect(await (await reconcile(id)).json()).toMatchObject({ consistent: true, difference: { amount: "0.00" } });
+      }
     } finally { await app.close(); }
   } finally {
     await orm?.close(true);

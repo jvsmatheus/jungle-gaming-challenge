@@ -39,6 +39,7 @@ test("persists events atomically, without duplicates on replay, and rolls back o
       expect(eventIds).toEqual([]);
       expect((await repos.wallets.findById(walletId))?.balance.toString()).toBe("10.00");
       expect((await repos.ledger.findByTransaction(walletId, win.transactionId))?.money.toString()).toBe("10.00");
+      expect((await repos.wallets.reconcile(walletId))?.consistent).toBe(true);
       throw rollback;
     }).then(() => { throw new Error("Rollback ausente"); }, error => { if (error !== rollback) throw error; });
     const rows = await orm.em.fork().execute<{ count: string }[]>("select count(*)::text as count from outbox_messages where aggregate_id = ?", [walletId]);

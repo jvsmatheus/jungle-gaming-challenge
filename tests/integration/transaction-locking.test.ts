@@ -67,6 +67,7 @@ test("serializes concurrent wallet credits and retries a real lock timeout", asy
     const result = await uow.execute(repos => repos.wallets.findById(id));
     expect(result?.balance.toString()).toBe("2.00");
     expect(result?.version).toBe(3);
+    expect(await uow.execute(repos => repos.wallets.reconcile(id))).toMatchObject({ storedBalance: "2.00", calculatedBalance: "2.00", consistent: true, checkedEntries: 2 });
   } finally {
     await orm?.close(true);
     try { await admin.em.fork().execute(`drop schema if exists ${schema} cascade`); }

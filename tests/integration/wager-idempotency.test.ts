@@ -28,6 +28,7 @@ test("reserves identities and distinguishes replays and conflicts in PostgreSQL"
       await expect(submit({ ...data, roundId: "other" }, "key")).rejects.toMatchObject({ code: "IDEMPOTENCY_CONFLICT" });
       await expect(submit(data, "other-key")).rejects.toMatchObject({ code: "EXTERNAL_TRANSACTION_CONFLICT" });
       expect((await submit({ ...data, providerId: crypto.randomUUID() }, "key")).replay).toBe(false);
+      expect(await repos.wallets.reconcile(walletId)).toMatchObject({ storedBalance: "0.00", calculatedBalance: "0.00", consistent: true, checkedEntries: 0 });
       throw rollback;
     }).then(() => { throw new Error("Rollback ausente"); }, error => { if (error !== rollback) throw error; });
     expect(await uow.execute(repos => repos.wallets.findById(walletId))).toBeUndefined();

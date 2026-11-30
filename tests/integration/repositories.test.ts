@@ -39,6 +39,7 @@ test("persists and rehydrates all five records in one transaction and rolls back
       const event = await repos.outbox.findById(eventId);
       expect(event?.isPending()).toBe(false);
       expect(event?.nextAttemptAt).toBeUndefined();
+      expect((await repos.wallets.reconcile(id))?.consistent).toBe(true);
       throw rollback;
     }).then(() => { throw new Error("Rollback não ocorreu"); }, error => { if (error !== rollback) throw error; });
     await uow.execute(async repos => {
