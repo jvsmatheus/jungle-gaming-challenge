@@ -13,6 +13,7 @@ export interface WalletRepository {
 }
 
 export interface WagerTransactionRepository {
+  reserve(transaction: WagerTransaction): Promise<boolean>;
   findByIdForUpdate(id: string): Promise<WagerTransaction | undefined>;
   findById(id: string): Promise<WagerTransaction | undefined>;
   findByExternalId(providerId: string, externalTransactionId: string): Promise<WagerTransaction | undefined>;

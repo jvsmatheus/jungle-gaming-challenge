@@ -35,6 +35,14 @@ export function createRepositories(em: EntityManager): Repositories {
       },
     },
     wagers: {
+      async reserve(wager) {
+        const row = wagerMapper.toRecord(wager);
+        const schema = em.schema;
+        const table = schema ? '"' + schema.replaceAll('"', '""') + '"."wager_transactions"' : '"wager_transactions"';
+        const result = await em.execute<{ id: string }[]>(`insert into ${table} (id, provider_id, external_transaction_id, idempotency_key, payload_hash, wallet_id, player_id, round_id, game_id, kind, amount, currency, reference_external_transaction_id, status, created_at, reference_attempts) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0) on conflict do nothing returning id`,
+          [row.id, row.providerId, row.externalTransactionId, row.idempotencyKey, row.payloadHash, row.walletId, row.playerId, row.roundId ?? null, row.gameId ?? null, row.kind, row.amount, row.currency, row.referenceExternalTransactionId ?? null, row.status, row.createdAt]);
+        return result.length === 1;
+      },
       async findByIdForUpdate(id) {
         const row = await em.findOne(WagerTransactionRecordSchema, { id }, { refresh: true, lockMode: LockMode.PESSIMISTIC_WRITE });
         return row ? wagerMapper.toDomain(row) : undefined;

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { wagerPayloadHash } from "./wager-payload";
 import type { UnitOfWork } from "../../../shared/application/unit-of-work";
 import { ApplicationError, ErrorCode } from "../../../shared/application/error-code";
 import { parseOperationalMoney } from "../../../shared/application/operational-money";
@@ -29,10 +29,7 @@ export class CreateWallet {
         const { wallet, ledgerEntry } = Wallet.open({ id, playerId, initialBalance, createdAt, opening: { transactionId, ledgerEntryId } });
         await repos.wallets.insert(wallet);
         if (ledgerEntry) {
-          const payloadHash = createHash("sha256").update(JSON.stringify({
-            externalTransactionId: openingId, gameId: null, kind: "OPENING", money: initialBalance.toJSON(),
-            playerId, providerId: "INTERNAL", referenceExternalTransactionId: null, roundId: null, walletId: id,
-          })).digest("hex");
+          const payloadHash = wagerPayloadHash({ externalTransactionId: openingId, kind: WagerTransactionKind.Opening, money: initialBalance, playerId, providerId: "INTERNAL", walletId: id });
           const wager = WagerTransaction.create({ id: transactionId, providerId: "INTERNAL", externalTransactionId: openingId, idempotencyKey: openingId, payloadHash, walletId: id, playerId, kind: WagerTransactionKind.Opening, money: initialBalance, createdAt });
           wager.markProcessed(undefined, createdAt, wallet.balance);
           await repos.wagers.insert(wager);
