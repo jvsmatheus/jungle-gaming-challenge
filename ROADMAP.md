@@ -28,7 +28,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 1/33 tarefas. Próxima: TASK-01.02.
+Total: 2/33 tarefas. Próxima: TASK-01.03.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -36,7 +36,7 @@ Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validad
 Referências: README §§4, 5; ARCHITECTURE §§1–2, 10; AGENTS §2.
 
 - [x] **TASK-01.01 — Bootstrap (P0)** — Configurar Bun 1.4.5, NestJS, TypeScript strict, scripts de execução, typecheck e bun:test. Validar inicialização, decorators e injeção de dependências. Fixar versões compatíveis e versionar lockfile.
-- [ ] **TASK-01.02 — Infraestrutura local (P0)** — Depende de 01.01. Configurar Docker Compose, PostgreSQL, MiniStack, variáveis validadas, .env.example, volumes, usuários de aplicação/migrations e imagens fixadas. Validar conectividade e inicialização reproduzível.
+- [x] **TASK-01.02 — Infraestrutura local (P0)** — Depende de 01.01. Configurar Docker Compose, PostgreSQL, MiniStack, variáveis validadas, .env.example, volumes, usuários de aplicação/migrations e imagens fixadas. Validar conectividade e inicialização reproduzível.
 - [ ] **TASK-01.03 — Validação de integrações (P0)** — Depende de 01.02. Confirmar compatibilidade MikroORM, driver PostgreSQL, AWS SDK, Decimal.js e cliente Prometheus com Bun; validar operações básicas, transação, precisão NUMERIC e mensageria FIFO/DLQ no emulador. Documentar incompatibilidades antes de trocar versões.
 - [ ] **TASK-01.04 — Base modular (P0)** — Depende de 01.03. Estabelecer estrutura de módulos, composição de dependências e configuração de testes isolados. Critério: aplicação executável e typecheck/testes básicos passando.
 
@@ -126,3 +126,7 @@ Somente após os obrigatórios, mediante autorização: teste de carga com bun r
 ## Registro de execução
 
 TASK-01.01 — DONE: Bun 1.4.5 confirmado, bun.lock gerado, instalação congelada bem-sucedida, typecheck sem erros e teste de inicialização/injeção passou (1/1). Docker e integrações serão validados nas próximas tarefas.
+
+TASK-01.02 — BLOCKED: Compose com PostgreSQL 18.7 e MiniStack 1.5.37, volume PostgreSQL, inicialização do usuário restrito, .env.example e validação de ambiente criados. docker compose config --quiet passou; docker compose up -d --wait bloqueado por permissão no daemon. Conectividade, papéis do banco e inicialização real ainda não comprovados. Provisionamento das filas e integração do SDK serão validados na TASK-01.03. Typecheck passou; teste inicial de bootstrap excedeu 5s na primeira execução (5/6 passaram); execução com timeout de 20s passou 6/6.
+
+TASK-01.02 — DONE (validação local informada pelo desenvolvedor): containers PostgreSQL 18.7 e MiniStack 1.5.37 healthy; PostgreSQL acessível na porta externa 5433 com wager_app no banco wagering; health do MiniStack confirma SQS disponível. Typecheck e 6 testes passaram na execução anterior. Validação detalhada de privilégios por tabela e SDK permanece nas fases seguintes.
