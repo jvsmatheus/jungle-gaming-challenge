@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { OutboxWorker } from "./modules/messaging/infrastructure/sqs-event-publisher";
 import { SqsWagerConsumer } from "./modules/messaging/infrastructure/sqs-wager-consumer";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
@@ -10,6 +11,7 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
   await app.listen(config.app.port, config.app.host);
   app.get(SqsWagerConsumer).start();
+  app.get(OutboxWorker).start();
 }
 
 bootstrap().catch((error: unknown) => {

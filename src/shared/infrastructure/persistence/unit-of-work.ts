@@ -119,6 +119,11 @@ export function createRepositories(em: EntityManager): Repositories {
       },
     },
     outbox: {
+      async lockDue(now, limit) {
+        const rows = await em.find(OutboxMessageRecordSchema, { publishedAt: null, $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }] },
+          { orderBy: { occurredAt: "ASC", id: "ASC" }, limit, lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE, refresh: true });
+        return rows.map(outboxMapper.toDomain);
+      },
       async findById(id) {
         const row = await em.findOne(OutboxMessageRecordSchema, { id }, { refresh: true });
         return row ? outboxMapper.toDomain(row) : undefined;

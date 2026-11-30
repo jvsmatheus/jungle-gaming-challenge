@@ -42,6 +42,7 @@ export interface InboxRepository {
 }
 
 export interface OutboxRepository {
+  lockDue(now: Date, limit: number): Promise<OutboxMessage[]>;
   findById(id: string): Promise<OutboxMessage | undefined>;
   insert(message: OutboxMessage): Promise<void>;
   update(message: OutboxMessage): Promise<void>;
