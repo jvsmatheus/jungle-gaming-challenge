@@ -25,10 +25,10 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 07 — SQS e Inbox | DONE | 2/2 |
 | 08 — Outbox e referências | DONE | 2/2 |
 | 09 — Observabilidade | DONE | 2/2 |
-| 10 — Validação distribuída | IN_PROGRESS | 1/4 |
+| 10 — Validação distribuída | IN_PROGRESS | 2/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 28/33 tarefas. Próxima: TASK-10.02.
+Total: 29/33 tarefas. Próxima: TASK-10.03.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -108,7 +108,7 @@ Depende de fases 06–08; instrumentar incrementalmente desde o setup. Referênc
 Depende de fases 01–09. Referências: README §§8, 13–14.
 
 - [x] **TASK-10.01 — Cobertura unitária e de integração (P0)** — Revisar cobertura de Money, Wallet, regras, moedas, idempotência, migrations, constraints e atomicidade Wallet/Ledger/Inbox/Outbox com containers reais.
-- [ ] **TASK-10.02 — Cenários de concorrência (P0)** — Validar 50 submissões paralelas idênticas, duas apostas de 80.00 sobre 100.00 (uma processada, uma rejeitada, saldo 20.00 e um débito), carteiras distintas em paralelo e três ou mais processos/instâncias reais.
+- [x] **TASK-10.02 — Cenários de concorrência (P0)** — Validar 50 submissões paralelas idênticas, duas apostas de 80.00 sobre 100.00 (uma processada, uma rejeitada, saldo 20.00 e um débito), carteiras distintas em paralelo e três ou mais processos/instâncias reais.
 - [ ] **TASK-10.03 — Cenários de recuperação (P0)** — Validar interrupção após commit antes do ACK, dois publishers concorrentes, publicação após reinício, REFUND/ROLLBACK recebido antes da referência, retries/DLQ e indisponibilidade temporária.
 - [ ] **TASK-10.04 — Consistência final (P0)** — Depende de 10.01–10.03. Comprovar saldo igual ao ledger em todos os cenários financeiros, executar typecheck e suíte completa; registrar resultados e falhas reais. Não substituir serviços reais por mocks.
 
@@ -232,3 +232,7 @@ TASK-10.01 - BLOCKED: revisão de cobertura README seção 13: Money e Wallet (m
 TASK-10.01 - DONE: desenvolvedor confirmou os testes adicionais de cobertura.
 
 TASK-10.02 - BLOCKED: teste concorrente ampliado para 50 submissões e três processos Bun independentes com barreira de início e PID distintos, disputa de saldo, carteiras distintas, replay e reconciliação. Typecheck e 56 testes unitários passaram; fixture de processo executada com lote vazio com sucesso. Integração bloqueada por EACCES na porta 5433.
+
+TASK-10.02 - DONE: desenvolvedor confirmou teste com 50 submissões e três processos independentes.
+
+TASK-10.03 - BLOCKED: fixture de processo Bun recebe mensagem, confirma commit sem ACK e aguarda encerramento pelo teste; novo processo recebe reentrega e publica eventos persistidos. Teste inclui fila isolada indisponível, retry de publicação, reconciliação e identidade de eventos; referência ROLLBACK fora de ordem adicionada. Publishers concorrentes e DLQ já cobertos nas tarefas anteriores. Typecheck e 56 testes unitários passaram; integração bloqueada por EACCES na porta 5433.

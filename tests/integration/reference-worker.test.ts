@@ -7,6 +7,7 @@ import { ProcessWager } from "../../src/modules/wagering/application/process-wag
 import { RetryReferences } from "../../src/modules/wagering/application/retry-references";
 import { reserveWager } from "../../src/modules/wagering/application/wager-idempotency";
 import { validateWager } from "../../src/modules/wagering/application/wager-payload";
+import { WagerTransactionStatus } from "../../src/modules/wagering/domain/wager-transaction";
 import { FailureCode } from "../../src/modules/wagering/domain/failure-code";
 import { loadEnvironment } from "../../src/config/environment";
 
@@ -47,6 +48,12 @@ test("retries out-of-order references once and rejects expired missing or pendin
     now = new Date(now.getTime() + 1000);
     await Promise.all(workers.map(worker => worker.runBatch()));
     expect(await processor.execute(data("REFUND", "refund", "bet"), "refund")).toMatchObject({ status: "PROCESSED", balance: { amount: "100.00" }, idempotentReplay: true });
+    const delayedRollback = await processor.execute(data("ROLLBACK", "early-rollback", "late-win"), "early-rollback");
+    expect(delayedRollback.status).toBe(WagerTransactionStatus.PendingReference);
+    await processor.execute(data("WIN", "late-win"), "late-win");
+    now = new Date(Date.now() + 1000);
+    await workers[0].runBatch();
+    expect(await processor.execute(data("ROLLBACK", "early-rollback", "late-win"), "early-rollback")).toMatchObject({ status: "PROCESSED", balance: { amount: "100.00" }, idempotentReplay: true });
     const absent = await processor.execute(data("REFUND", "absent", "never"), "absent");
     await units[0].execute(async repos => { await repos.wallets.findByIdForUpdate(wallet.id); await reserveWager(repos.wagers, validateWager(data("BET", "pending-bet"), "pending-bet")); });
     const pending = await processor.execute(data("WIN", "pending-win", "pending-bet"), "pending-win");
