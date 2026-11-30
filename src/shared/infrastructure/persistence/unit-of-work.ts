@@ -35,6 +35,9 @@ export function createRepositories(em: EntityManager): Repositories {
       },
     },
     wagers: {
+      async hasProcessedReversal(referenceId) {
+        return (await em.count(WagerTransactionRecordSchema, { referenceTransactionId: referenceId, status: "PROCESSED", kind: { $in: ["REFUND", "ROLLBACK"] } })) > 0;
+      },
       async reserve(wager) {
         const row = wagerMapper.toRecord(wager);
         const schema = em.schema;

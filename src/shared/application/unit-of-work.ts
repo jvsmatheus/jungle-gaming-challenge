@@ -14,6 +14,7 @@ export interface WalletRepository {
 
 export interface WagerTransactionRepository {
   reserve(transaction: WagerTransaction): Promise<boolean>;
+  hasProcessedReversal(referenceId: string): Promise<boolean>;
   findByIdForUpdate(id: string): Promise<WagerTransaction | undefined>;
   findById(id: string): Promise<WagerTransaction | undefined>;
   findByExternalId(providerId: string, externalTransactionId: string): Promise<WagerTransaction | undefined>;
