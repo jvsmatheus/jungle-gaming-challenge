@@ -16,7 +16,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 
 | Fase | Status | Concluídas |
 |---|---|---|
-| 01 — Setup | IN_PROGRESS | 1/4 |
+| 01 - Setup | IN_PROGRESS | 3/4 |
 | 02 — Domínio | PENDING | 0/4 |
 | 03 — Persistência | PENDING | 0/4 |
 | 04 — Carteiras | PENDING | 0/2 |
@@ -28,7 +28,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 2/33 tarefas. Próxima: TASK-01.03.
+Total: 3/33 tarefas. Próxima: TASK-01.04.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -37,7 +37,7 @@ Referências: README §§4, 5; ARCHITECTURE §§1–2, 10; AGENTS §2.
 
 - [x] **TASK-01.01 — Bootstrap (P0)** — Configurar Bun 1.4.5, NestJS, TypeScript strict, scripts de execução, typecheck e bun:test. Validar inicialização, decorators e injeção de dependências. Fixar versões compatíveis e versionar lockfile.
 - [x] **TASK-01.02 — Infraestrutura local (P0)** — Depende de 01.01. Configurar Docker Compose, PostgreSQL, MiniStack, variáveis validadas, .env.example, volumes, usuários de aplicação/migrations e imagens fixadas. Validar conectividade e inicialização reproduzível.
-- [ ] **TASK-01.03 — Validação de integrações (P0)** — Depende de 01.02. Confirmar compatibilidade MikroORM, driver PostgreSQL, AWS SDK, Decimal.js e cliente Prometheus com Bun; validar operações básicas, transação, precisão NUMERIC e mensageria FIFO/DLQ no emulador. Documentar incompatibilidades antes de trocar versões.
+- [x] **TASK-01.03 — Validação de integrações (P0)** — Depende de 01.02. Confirmar compatibilidade MikroORM, driver PostgreSQL, AWS SDK, Decimal.js e cliente Prometheus com Bun; validar operações básicas, transação, precisão NUMERIC e mensageria FIFO/DLQ no emulador. Documentar incompatibilidades antes de trocar versões.
 - [ ] **TASK-01.04 — Base modular (P0)** — Depende de 01.03. Estabelecer estrutura de módulos, composição de dependências e configuração de testes isolados. Critério: aplicação executável e typecheck/testes básicos passando.
 
 ## Fase 02 — Domínio financeiro
@@ -130,3 +130,9 @@ TASK-01.01 — DONE: Bun 1.4.5 confirmado, bun.lock gerado, instalação congela
 TASK-01.02 — BLOCKED: Compose com PostgreSQL 18.7 e MiniStack 1.5.37, volume PostgreSQL, inicialização do usuário restrito, .env.example e validação de ambiente criados. docker compose config --quiet passou; docker compose up -d --wait bloqueado por permissão no daemon. Conectividade, papéis do banco e inicialização real ainda não comprovados. Provisionamento das filas e integração do SDK serão validados na TASK-01.03. Typecheck passou; teste inicial de bootstrap excedeu 5s na primeira execução (5/6 passaram); execução com timeout de 20s passou 6/6.
 
 TASK-01.02 — DONE (validação local informada pelo desenvolvedor): containers PostgreSQL 18.7 e MiniStack 1.5.37 healthy; PostgreSQL acessível na porta externa 5433 com wager_app no banco wagering; health do MiniStack confirma SQS disponível. Typecheck e 6 testes passaram na execução anterior. Validação detalhada de privilégios por tabela e SDK permanece nas fases seguintes.
+
+TASK-01.03 — BLOCKED: smoke tests de PostgreSQL, Decimal.js, Prometheus e SQS criados. Bun add falhou com EBADF no diretório temporário; dependências ainda precisam ser instaladas pelo desenvolvedor. Testes de integração ainda não executados. Filas de teste são isoladas e removidas ao final; provisionamento das filas definitivas e validação integral de rollback/DLQ ainda pendentes.
+
+TASK-01.03 — IN_PROGRESS: desenvolvedor confirmou instalação e smoke tests iniciais. Adicionados setup:queues, teste de rollback e teste de redrive efetivo. Typecheck passou; 8 testes unitários passaram localmente. Aguardando execução do provisionamento e dos testes de integração no ambiente do desenvolvedor (rede local restrita nesta sessão).
+
+TASK-01.03 — DONE: desenvolvedor confirmou execução bem-sucedida do provisionamento repetido e da suíte completa (12 testes esperados), incluindo rollback SQL e redrive. Listagem das três filas definitivas confirmada. Typecheck passou nesta sessão; testes de integração executados pelo desenvolvedor devido às restrições locais do agente.
