@@ -1,6 +1,6 @@
 import { Catch, type ArgumentsHost, type ExceptionFilter, HttpException, Logger } from "@nestjs/common";
 import { ApplicationError, ErrorCode } from "../application/error-code";
-import { isTransientSqlError } from "../infrastructure/persistence/sql-retry";
+import { isDatabaseUnavailable, isTransientSqlError } from "../infrastructure/persistence/sql-retry";
 
 const statusByCode: Record<ErrorCode, number> = {
   INVALID_PAYLOAD: 400, INVALID_MONEY: 400, INVALID_TRANSACTION_KIND: 400,
@@ -27,7 +27,7 @@ export class ApplicationExceptionFilter implements ExceptionFilter {
       return;
     }
     const applicationError = error instanceof ApplicationError ? error
-      : isTransientSqlError(error) ? new ApplicationError(ErrorCode.ServiceUnavailable, "Serviço temporariamente indisponível")
+      : (isDatabaseUnavailable(error) || isTransientSqlError(error)) ? new ApplicationError(ErrorCode.ServiceUnavailable, "Serviço temporariamente indisponível")
       : error instanceof HttpException && error.getStatus() === 400 ? new ApplicationError(ErrorCode.InvalidPayload, "Dados inválidos")
       : new ApplicationError(ErrorCode.InternalError, "Erro interno");
     if (applicationError.code === ErrorCode.InternalError) this.logger.error({ correlationId: id, code: applicationError.code });

@@ -1,9 +1,9 @@
 import { ApplicationError, ErrorCode } from "../../../shared/application/error-code";
-import { isTransientSqlError } from "../../../shared/infrastructure/persistence/sql-retry";
+import { isDatabaseUnavailable, isTransientSqlError } from "../../../shared/infrastructure/persistence/sql-retry";
 
 export function classifyMessageFailure(error: unknown): "TRANSIENT" | "PERMANENT" {
   if (error instanceof ApplicationError) return error.code === ErrorCode.ServiceUnavailable ? "TRANSIENT" : "PERMANENT";
-  if (isTransientSqlError(error)) return "TRANSIENT";
+  if (isDatabaseUnavailable(error) || isTransientSqlError(error)) return "TRANSIENT";
   if (typeof error === "object" && error !== null) {
     const code = "code" in error ? error.code : undefined;
     const name = "name" in error ? error.name : undefined;

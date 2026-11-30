@@ -265,3 +265,5 @@ TASK-11.02 - BLOCKED: revisão final realizada sem mudanças no código da aplic
 - Não realizados commit, push, alteração de branch ou limpeza de dados pelo agente.
 
 TASK-11.02 - DONE: desenvolvedor confirmou a última execução integral da suíte (76 testes aprovados, nenhuma falha). Revisão final e roadmap concluídos. Entrega remota não executada.
+
+Validação manual 12.6 - PENDENTE: corrigida a classificação de indisponibilidade do PostgreSQL no filtro HTTP e consumidor SQS, incluindo erros encapsulados pelo driver. Typecheck e 59 testes unitários passaram; 20 testes de integração bloqueados por EACCES neste ambiente. Aguardando repetição da validação manual e execução integrada pelo desenvolvedor.

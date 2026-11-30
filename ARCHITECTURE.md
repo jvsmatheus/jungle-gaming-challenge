@@ -315,3 +315,8 @@ Estrutura implementada:
 ### Métricas persistidas e locais
 
 - Diferenciei contadores locais de submissões e retries dos gauges consultados no PostgreSQL e no SQS durante a coleta. Os gauges de estado persistido, tamanho aproximado da DLQ e idade da Outbox representam recursos compartilhados; não devem ser somados entre réplicas. Sinalizei a disponibilidade de cada fonte para distinguir valores antigos de uma coleta atualizada.
+
+## Correção após validação manual de resiliência
+
+- Separei falhas de conexão e indisponibilidade do PostgreSQL da contenção transacional. As primeiras retornam HTTP 503 ou permitem reentrega SQS, sem incrementar métricas de conflitos de locks.
+- Mantive o retry SQL automático para contenção com rollback conhecido. Uma desconexão durante o commit pode deixar o resultado incerto; nesse caso, o reenvio com a mesma identidade idempotente evita duplicidade.
