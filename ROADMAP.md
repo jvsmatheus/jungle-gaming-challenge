@@ -17,7 +17,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | Fase | Status | Concluídas |
 |---|---|---|
 | 01 - Setup | DONE | 4/4 |
-| 02 - Domínio | IN_PROGRESS | 3/4 |
+| 02 - Domínio | DONE | 4/4 |
 | 03 — Persistência | PENDING | 0/4 |
 | 04 — Carteiras | PENDING | 0/2 |
 | 05 — Processamento | PENDING | 0/4 |
@@ -28,7 +28,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 7/33 tarefas. Próxima: TASK-02.04.
+Total: 8/33 tarefas. Próxima: TASK-03.01.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -47,7 +47,7 @@ Depende de fase 01. Referências: README §§6–7; ARCHITECTURE §§3, 9; AGENT
 - [x] **TASK-02.01 — Money (P0)** — Implementar Value Object imutável, representação decimal e validações de moeda, formato, precisão e limites. Critério: operações aritméticas exatas, serialização, entradas inválidas e conflitos de moeda cobertos por testes.
 - [x] **TASK-02.02 — Wallet e ledger (P0)** — Depende de 02.01. Modelar estado, factories, reidratação e invariantes. Critério: saldo não negativo, versão correta e movimentações com histórico correspondente; testes unitários.
 - [x] **TASK-02.03 — WagerTransaction (P0)** — Depende de 02.01–02.02. Modelar tipos, estados, referências, resultado e rejeições conforme regras aprovadas. Critério: testes de transições, operações válidas e inválidas, reversões, estados terminais e zero.
-- [ ] **TASK-02.04 — Mensagens e eventos (P0)** — Depende de 02.03. Modelar InboxMessage, OutboxMessage e envelopes versionados dos quatro eventos obrigatórios. Critério: contratos serializáveis, identidades estáveis e testes de lifecycle.
+- [x] **TASK-02.04 — Mensagens e eventos (P0)** — Depende de 02.03. Modelar InboxMessage, OutboxMessage e envelopes versionados dos quatro eventos obrigatórios. Critério: contratos serializáveis, identidades estáveis e testes de lifecycle.
 
 ## Fase 03 — Persistência e integridade
 
@@ -144,3 +144,5 @@ TASK-02.01 — DONE: Money imutável com Decimal.js (40 dígitos), validação d
 TASK-02.02 — DONE: Wallet e WalletLedgerEntry com factories, abertura positiva/zero, movimentações com ledger correspondente, versão, reidratação e validações de saldo, moeda e limites. Typecheck e 22 testes unitários passaram (8 novos). Garantias de unicidade/atomicidade distribuída serão testadas na persistência; integrações não reexecutadas.
 
 TASK-02.03 — DONE: WagerTransaction, FailureCode, factories, estados terminais, snapshot, validações de valor/referência e direção do ledger. Typecheck e 29 testes unitários passaram (7 novos). Orquestração, unicidade das reversões, retries e persistência pertencem às fases seguintes. Integrações não reexecutadas.
+
+TASK-02.04 — DONE: InboxMessage, OutboxMessage, IntegrationEvent e quatro eventos obrigatórios com envelopes versionados, MoneyProps, identidade estável e Full Jitter configurável. Typecheck e 33 testes unitários passaram (4 novos). Publicação, persistência e concorrência serão implementadas posteriormente. Integrações não reexecutadas.
