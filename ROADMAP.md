@@ -21,7 +21,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 03 — Persistência | DONE | 4/4 |
 | 04 — Carteiras | DONE | 2/2 |
 | 05 — Processamento | DONE | 4/4 |
-| 06 — HTTP e consultas | PENDING | 0/3 |
+| 06 — HTTP e consultas | IN_PROGRESS | 0/3 |
 | 07 — SQS e Inbox | PENDING | 0/2 |
 | 08 — Outbox e referências | PENDING | 0/2 |
 | 09 — Observabilidade | PENDING | 0/2 |
@@ -190,3 +190,5 @@ TASK-05.04 - BLOCKED: teste integrado de concorrência com três instâncias ind
 TASK-05.04 - Correção: reserva SQL respeita schema configurado no ORM quando o EntityManager não possui override explícito, solucionando a causa da FK 23503 relatada no teste isolado. Typecheck e 45 testes unitários passaram, incluindo regressão de schema; integração aguarda nova execução local (EACCES nesta sessão).
 
 TASK-05.04 - DONE: desenvolvedor confirmou aprovação do teste de concorrência após correção do schema.
+
+TASK-06.01 - BLOCKED: POST /wagering/transactions com ProcessWager compartilhado, header Idempotency-Key, mapeamento HTTP por estado, filtro global e ponto de extensão AuthGuard (sem autenticação efetiva conforme decisão aprovada). Typecheck e 46 testes unitários passaram. Teste HTTP ampliado para sucesso, replay, conflito, rejeição, pendência e carteira inexistente; integração bloqueada por EACCES na porta 5433.

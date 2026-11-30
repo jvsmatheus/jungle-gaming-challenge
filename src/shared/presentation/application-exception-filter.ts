@@ -21,6 +21,11 @@ export class ApplicationExceptionFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
     const http = host.switchToHttp();
     const id = correlationId(http.getRequest());
+    if (error instanceof HttpException && error.getStatus() !== 400) {
+      const status = error.getStatus();
+      http.getResponse().status(status).json({ code: status === 503 ? ErrorCode.ServiceUnavailable : status >= 500 ? ErrorCode.InternalError : ErrorCode.InvalidPayload, message: status >= 500 ? "Erro interno" : "Requisição não atendida", correlationId: id });
+      return;
+    }
     const applicationError = error instanceof ApplicationError ? error
       : isTransientSqlError(error) ? new ApplicationError(ErrorCode.ServiceUnavailable, "Serviço temporariamente indisponível")
       : error instanceof HttpException && error.getStatus() === 400 ? new ApplicationError(ErrorCode.InvalidPayload, "Dados inválidos")

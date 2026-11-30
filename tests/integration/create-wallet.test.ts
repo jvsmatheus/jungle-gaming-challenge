@@ -6,12 +6,14 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { createOrm, databaseOptions } from "../../src/shared/infrastructure/persistence/database";
 import { MikroOrmUnitOfWork } from "../../src/shared/infrastructure/persistence/unit-of-work";
 import { GetWallet } from "../../src/modules/wagering/application/get-wallet";
+import { ProcessWager } from "../../src/modules/wagering/application/process-wager";
+import { WagerController } from "../../src/modules/wagering/presentation/wager.controller";
 import { CreateWallet } from "../../src/modules/wagering/application/create-wallet";
 import { WalletController } from "../../src/modules/wagering/presentation/wallet.controller";
 import { WagerTransactionStatus } from "../../src/modules/wagering/domain/wager-transaction";
 import { loadEnvironment } from "../../src/config/environment";
 
-test("POST /wallets creates zero and positive wallets atomically and conflicts on duplicates", async () => {
+test("HTTP wallet and wager contracts preserve balances and idempotency", async () => {
   const config = loadEnvironment();
   if (!["localhost", "127.0.0.1", "postgres"].includes(config.database.host)) throw new Error("Banco não local");
   const admin = await createOrm(true);
@@ -32,7 +34,7 @@ test("POST /wallets creates zero and positive wallets atomically and conflicts o
     });
     orm = await MikroORM.init({ ...databaseOptions(), schema });
     const uow = new MikroOrmUnitOfWork(orm.em);
-    @Module({ controllers: [WalletController], providers: [{ provide: CreateWallet, useValue: new CreateWallet(uow) }, { provide: GetWallet, useValue: new GetWallet(uow) }] })
+    @Module({ controllers: [WalletController, WagerController], providers: [{ provide: CreateWallet, useValue: new CreateWallet(uow) }, { provide: GetWallet, useValue: new GetWallet(uow) }, { provide: ProcessWager, useValue: new ProcessWager(uow) }] })
     class TestModule {}
     const app = await NestFactory.create(TestModule, { logger: false });
     try {
@@ -76,6 +78,28 @@ test("POST /wallets creates zero and positive wallets atomically and conflicts o
       const counts = await admin.em.fork().execute<{ count: string }[]>(`select count(*)::text as count from ${schema}.outbox_messages`);
       expect(counts[0]?.count).toBe("4");
       expect((await post(crypto.randomUUID(), "1.00", "USD")).status).toBe(400);
+      const wagerUrl = (await app.getUrl()) + "/wagering/transactions";
+      const wagerData = { providerId: "test", externalTransactionId: "bet", playerId: player, walletId: created.id, roundId: "round", gameId: "game", kind: "BET", money: { amount: "25.00", currency: "BRL" } };
+      const submit = (data: object, key?: string) => fetch(wagerUrl, { method: "POST", headers: { "content-type": "application/json", ...(key === undefined ? {} : { "idempotency-key": key }) }, body: JSON.stringify(data) });
+      expect((await submit(wagerData)).status).toBe(400);
+      const result = await submit(wagerData, "bet");
+      expect(result.status).toBe(200);
+      const original = await result.json() as { transactionId: string };
+      expect(original).toMatchObject({ status: "PROCESSED", balance: { amount: "75.00" }, idempotentReplay: false });
+      const replay = await submit(wagerData, "bet");
+      expect(replay.status).toBe(200);
+      expect(await replay.json()).toMatchObject({ ...original, idempotentReplay: true });
+      expect((await submit({ ...wagerData, money: { amount: "26.00", currency: "BRL" } }, "bet")).status).toBe(409);
+      expect((await submit(wagerData, "other")).status).toBe(409);
+      const rejected = await submit({ ...wagerData, externalTransactionId: "reject", money: { amount: "100.00", currency: "BRL" } }, "reject");
+      expect(rejected.status).toBe(422);
+      expect(await rejected.json()).toMatchObject({ status: "REJECTED", failureCode: "INSUFFICIENT_FUNDS" });
+      const pending = await submit({ ...wagerData, externalTransactionId: "pending", kind: "REFUND", referenceExternalTransactionId: "missing" }, "pending");
+      expect(pending.status).toBe(202);
+      expect(await pending.json()).toMatchObject({ status: "PENDING_REFERENCE" });
+      expect((await submit({ ...wagerData, externalTransactionId: "missing-wallet", walletId: crypto.randomUUID() }, "missing-wallet")).status).toBe(404);
+      const balance = await fetch(url + "/" + created.id);
+      expect(await balance.json()).toMatchObject({ balance: { amount: "75.00" }, version: 2 });
     } finally { await app.close(); }
   } finally {
     await orm?.close(true);
