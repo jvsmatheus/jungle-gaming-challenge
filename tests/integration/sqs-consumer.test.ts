@@ -8,6 +8,7 @@ import { ProcessWager } from "../../src/modules/wagering/application/process-wag
 import { ConsumeWager, WAGER_CONSUMER } from "../../src/modules/messaging/application/consume-wager";
 import { SqsWagerConsumer } from "../../src/modules/messaging/infrastructure/sqs-wager-consumer";
 import { ApplicationError, ErrorCode } from "../../src/shared/application/error-code";
+import type { UnitOfWork } from "../../src/shared/application/unit-of-work";
 import { loadEnvironment } from "../../src/config/environment";
 
 test("SQS inbox deduplicates committed messages and preserves conflicts without ACK", async () => {
@@ -75,6 +76,21 @@ test("SQS inbox deduplicates committed messages and preserves conflicts without 
       expect((await repos.wallets.findById(wallet.id))?.balance.toString()).toBe("75.00");
       expect((await repos.inbox.find(WAGER_CONSUMER, "msg"))?.payloadHash).toBe(original?.payloadHash);
     });
+    const failure = new Error("Falha intencional após inserir evento");
+    const failingUow: UnitOfWork = { execute: work => uow.execute(repos => work({
+      ...repos, outbox: { ...repos.outbox, async insert(event) { await repos.outbox.insert(event); throw failure; } },
+    })) };
+    const failingConsumer = new ConsumeWager(failingUow, new ProcessWager(failingUow));
+    const failureEnvelope = { ...envelope, messageId: "failed-atomicity", data: { ...envelope.data, externalTransactionId: "failed-atomicity", idempotencyKey: "failed-atomicity" } };
+    await expect(failingConsumer.execute(JSON.stringify(failureEnvelope))).rejects.toThrow(failure.message);
+    await uow.execute(async repos => {
+      expect(await repos.inbox.find(WAGER_CONSUMER, "failed-atomicity")).toBeUndefined();
+      expect(await repos.wagers.findByExternalId("test", "failed-atomicity")).toBeUndefined();
+      expect((await repos.wallets.findById(wallet.id))?.balance.toString()).toBe("75.00");
+      expect((await repos.wallets.reconcile(wallet.id))?.consistent).toBe(true);
+    });
+    const failedEvents = await admin.em.fork().execute<{ count: string }[]>(`select count(*)::text as count from ${schema}.outbox_messages where payload->'data'->>'externalTransactionId' = ?`, ["failed-atomicity"]);
+    expect(failedEvents[0]?.count).toBe("0");
     const rows = await admin.em.fork().execute<{ count: string }[]>(`select count(*)::text as count from ${schema}.wallet_ledger_entries where wallet_id = ?`, [wallet.id]);
     expect(rows[0]?.count).toBe("2");
   } finally {

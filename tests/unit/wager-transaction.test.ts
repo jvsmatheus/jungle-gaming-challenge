@@ -95,3 +95,22 @@ test("rehydrates original snapshot and compares hashes", () => {
   tx.processedAt?.setFullYear(2030);
   expect(tx.processedAt?.getFullYear()).toBe(2026);
 });
+
+test("rejects terminal, self, cross-provider, cross-wallet and cross-currency references", () => {
+  const refund = WagerTransaction.create(props(Kind.Refund, { referenceExternalTransactionId: "ref" }));
+  const self = WagerTransaction.create(props(Kind.Refund, { referenceExternalTransactionId: "external" }));
+  expect(self.validateReference()).toMatchObject({ code: FailureCode.SelfReferenceNotAllowed });
+  for (const mismatch of [{ providerId: "other" }, { playerId: "other" }, { walletId: "other" }, { money: Money.from({ amount: "20.00", currency: "USD" }) }]) {
+    const tx = WagerTransaction.create(props(Kind.Bet, { externalTransactionId: "ref", ...mismatch }));
+    expect(refund.validateReference(tx)).toMatchObject({ code: FailureCode.ReferenceContextMismatch });
+  }
+  const rejected = WagerTransaction.create(props(Kind.Bet, { externalTransactionId: "ref" }));
+  rejected.reject(FailureCode.InsufficientFunds);
+  expect(refund.validateReference(rejected)).toMatchObject({ code: FailureCode.ReferenceRejected });
+  const failed = WagerTransaction.create(props(Kind.Bet, { externalTransactionId: "ref" }));
+  failed.fail(FailureCode.PermanentProcessingFailure);
+  expect(refund.validateReference(failed)).toMatchObject({ code: FailureCode.ReferenceFailed });
+  const rollback = WagerTransaction.create(props(Kind.Rollback, { externalTransactionId: "ref", referenceExternalTransactionId: "bet" }));
+  rollback.markProcessed("bet", at);
+  expect(refund.validateReference(rollback)).toMatchObject({ code: FailureCode.InvalidReferenceKind });
+});

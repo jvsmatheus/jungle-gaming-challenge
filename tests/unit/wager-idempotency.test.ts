@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { validateWager } from "../../src/modules/wagering/application/wager-payload";
-import { wagerResult } from "../../src/modules/wagering/application/wager-idempotency";
+import { reserveWager, wagerResult } from "../../src/modules/wagering/application/wager-idempotency";
 import { WagerTransaction } from "../../src/modules/wagering/domain/wager-transaction";
 import { Money } from "../../src/shared/domain/money";
 
@@ -25,4 +25,14 @@ test("replay uses original snapshot and pending response has no invented balance
   expect(wagerResult(tx, false).balance).toBeUndefined();
   tx.markProcessed(undefined, new Date(), Money.from({ amount: "75.00", currency: "BRL" }));
   expect(wagerResult(tx, true)).toMatchObject({ balance: { amount: "75.00", currency: "BRL" }, idempotentReplay: true });
+});
+
+test("rejects divergent payloads and distinguishes conflicting identities", async () => {
+  const original = WagerTransaction.create({ ...validateWager(data, "key"), id: crypto.randomUUID(), createdAt: new Date() });
+  const repo = { reserve: async () => false, findByIdempotencyKey: async () => original, findByExternalId: async () => original };
+  await expect(reserveWager(repo, validateWager({ ...data, money: { amount: "26.00", currency: "BRL" } }, "key"))).rejects.toMatchObject({ code: "IDEMPOTENCY_CONFLICT" });
+  expect((await reserveWager(repo, validateWager(data, "key"))).replay).toBe(true);
+  await expect(reserveWager({ ...repo, findByIdempotencyKey: async () => undefined }, validateWager(data, "another-key"))).rejects.toMatchObject({ code: "EXTERNAL_TRANSACTION_CONFLICT" });
+  const other = WagerTransaction.create({ ...validateWager({ ...data, externalTransactionId: "another" }, "other"), id: crypto.randomUUID(), createdAt: new Date() });
+  await expect(reserveWager({ ...repo, findByExternalId: async () => other }, validateWager(data, "key"))).rejects.toMatchObject({ code: "IDEMPOTENCY_CONFLICT" });
 });

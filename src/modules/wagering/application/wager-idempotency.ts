@@ -14,7 +14,7 @@ export function wagerResult(wager: WagerTransaction, idempotentReplay: boolean) 
 export type Reservation = { wager: WagerTransaction; replay: boolean };
 
 // Deve ser chamada dentro da mesma Unit of Work que aplica a operação financeira.
-export async function reserveWager(repository: WagerTransactionRepository, payload: ValidatedWager): Promise<Reservation> {
+export async function reserveWager(repository: Pick<WagerTransactionRepository, "reserve" | "findByIdempotencyKey" | "findByExternalId">, payload: ValidatedWager): Promise<Reservation> {
   const candidate = WagerTransaction.create({ ...payload, id: crypto.randomUUID(), createdAt: new Date() });
   if (await repository.reserve(candidate)) return { wager: candidate, replay: false };
   const byKey = await repository.findByIdempotencyKey(payload.providerId, payload.idempotencyKey);

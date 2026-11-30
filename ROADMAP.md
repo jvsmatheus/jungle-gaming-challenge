@@ -24,11 +24,11 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 06 — HTTP e consultas | DONE | 3/3 |
 | 07 — SQS e Inbox | DONE | 2/2 |
 | 08 — Outbox e referências | DONE | 2/2 |
-| 09 — Observabilidade | IN_PROGRESS | 1/2 |
-| 10 — Validação distribuída | PENDING | 0/4 |
+| 09 — Observabilidade | DONE | 2/2 |
+| 10 — Validação distribuída | IN_PROGRESS | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 26/33 tarefas. Próxima: TASK-09.02.
+Total: 27/33 tarefas. Próxima: TASK-10.01.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -101,7 +101,7 @@ Depende de fase 05. Referências: README §§7.1, 11; ARCHITECTURE §§5, 7, 9.
 Depende de fases 06–08; instrumentar incrementalmente desde o setup. Referências: README §12; ARCHITECTURE §10.
 
 - [x] **TASK-09.01 — Logs e health (P1)** — Logs JSON com identificadores aplicáveis e sem dados sensíveis; endpoints de liveness/readiness. Critério: distinção de disponibilidade do processo e dependências, HTTP 503 quando aplicável.
-- [ ] **TASK-09.02 — Métricas (P1)** — Expor /metrics com transações/status, duplicatas, retries, DLQ, conflitos de lock, outbox lag, duração e divergências. Critério: indicadores observáveis em testes, sem labels de alta cardinalidade.
+- [x] **TASK-09.02 — Métricas (P1)** — Expor /metrics com transações/status, duplicatas, retries, DLQ, conflitos de lock, outbox lag, duração e divergências. Critério: indicadores observáveis em testes, sem labels de alta cardinalidade.
 
 ## Fase 10 — Validação integrada e distribuída
 
@@ -224,3 +224,7 @@ TASK-09.01 - BLOCKED: logs JSON NestJS sem payload financeiro, identificadores d
 TASK-09.01 - DONE: desenvolvedor confirmou teste HTTP dos health checks.
 
 TASK-09.02 - BLOCKED: endpoint /metrics, contadores e histogramas por status/origem, retries, contenção, divergências, gauges de estado persistido, DLQ e Outbox lag sem labels de alta cardinalidade. Typecheck e 54 testes unitários passaram; teste HTTP real bloqueado por EACCES. Gauges compartilhados documentados no ARCHITECTURE.md.
+
+TASK-09.02 - DONE: desenvolvedor confirmou testes de métricas.
+
+TASK-10.01 - BLOCKED: revisão de cobertura README seção 13: Money e Wallet (money/wallet.test), regras e moedas (wager-transaction/process-wager.test), idempotência (wager-idempotency.test), migrations/constraints (migrations/integrity.test), atomicidade (repositories/wager-events/sqs-consumer.test), redelivery/DLQ (sqs-consumer/sqs.test), publishers (outbox-publisher.test). Complementados conflitos unitários de identidade, referências incompatíveis/terminais, overflow, moeda e rollback conjunto Inbox/Wallet/Ledger/Outbox. Typecheck e 56 testes unitários passaram; testes de integração alterados bloqueados por EACCES na porta 5433. Cenários de 50 submissões, processos reais e reinício serão tratados em 10.02/10.03.
