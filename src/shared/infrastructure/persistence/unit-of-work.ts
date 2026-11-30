@@ -56,6 +56,18 @@ export function createRepositories(em: EntityManager): Repositories {
       },
     },
     wagers: {
+      async findPendingReferences(now, expiredBefore, limit) {
+        const rows = await em.find(WagerTransactionRecordSchema, { status: "PENDING_REFERENCE", $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }, { createdAt: { $lte: expiredBefore } }] },
+          { orderBy: { createdAt: "ASC", id: "ASC" }, limit, refresh: true });
+        return rows.map(row => ({ id: row.id, walletId: row.walletId, attempts: row.referenceAttempts, nextAttemptAt: row.nextAttemptAt ?? undefined }));
+      },
+      async referenceSchedule(id) {
+        const row = await em.findOne(WagerTransactionRecordSchema, { id }, { refresh: true });
+        return row ? { id: row.id, walletId: row.walletId, attempts: row.referenceAttempts, nextAttemptAt: row.nextAttemptAt ?? undefined } : undefined;
+      },
+      async scheduleReference(id, attempts, nextAttemptAt) {
+        assertUpdated(await em.nativeUpdate(WagerTransactionRecordSchema, { id, status: "PENDING_REFERENCE" }, { referenceAttempts: attempts, nextAttemptAt }));
+      },
       async hasProcessedReversal(referenceId) {
         return (await em.count(WagerTransactionRecordSchema, { referenceTransactionId: referenceId, status: "PROCESSED", kind: { $in: ["REFUND", "ROLLBACK"] } })) > 0;
       },
@@ -87,7 +99,7 @@ export function createRepositories(em: EntityManager): Repositories {
       async insert(wager) { await em.insert(WagerTransactionRecordSchema, wagerMapper.toRecord(wager)); },
       async update(wager) {
         const { status, referenceTransactionId, failureCode, processedAt, resultSnapshot } = wagerMapper.toRecord(wager);
-        assertUpdated(await em.nativeUpdate(WagerTransactionRecordSchema, { id: wager.id }, { status, referenceTransactionId, failureCode, processedAt, resultSnapshot }));
+        assertUpdated(await em.nativeUpdate(WagerTransactionRecordSchema, { id: wager.id }, { status, referenceTransactionId, failureCode, processedAt, resultSnapshot, ...(wager.isTerminal() ? { nextAttemptAt: null } : {}) }));
       },
     },
     ledger: {

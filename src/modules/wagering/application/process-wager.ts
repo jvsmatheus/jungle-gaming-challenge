@@ -28,7 +28,7 @@ export class ProcessWager {
     return wagerResult(wager, false);
   }
 
-  async apply(repos: Repositories, wallet: Wallet, wager: WagerTransaction, correlationId: string = crypto.randomUUID()): Promise<WalletLedgerEntry | undefined> {
+  async apply(repos: Repositories, wallet: Wallet, wager: WagerTransaction, correlationId: string = crypto.randomUUID(), expired = false): Promise<WalletLedgerEntry | undefined> {
     if (wager.isTerminal()) throw new Error("Transação terminal não pode ser reaplicada");
     const context = (occurredAt = new Date()) => ({ eventId: crypto.randomUUID(), correlationId, occurredAt });
     const reject = async (code: FailureCode, includeBalance = true): Promise<undefined> => {
@@ -47,6 +47,7 @@ export class ProcessWager {
     const reversed = reference && wager.requiresReference() ? await repos.wagers.hasProcessedReversal(reference.id) : false;
     const validation = wager.validateReference(reference, reversed);
     if (validation.outcome === "REJECT") return reject(validation.code);
+    if (expired) return reject(reference ? FailureCode.ReferenceProcessingTimeout : FailureCode.ReferenceNotFound);
     if (validation.outcome === "WAIT") {
       const alreadyPending = wager.status === WagerTransactionStatus.PendingReference;
       wager.markPendingReference();

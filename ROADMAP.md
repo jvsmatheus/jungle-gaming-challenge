@@ -23,12 +23,12 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 05 — Processamento | DONE | 4/4 |
 | 06 — HTTP e consultas | DONE | 3/3 |
 | 07 — SQS e Inbox | DONE | 2/2 |
-| 08 — Outbox e referências | IN_PROGRESS | 0/2 |
+| 08 — Outbox e referências | IN_PROGRESS | 1/2 |
 | 09 — Observabilidade | PENDING | 0/2 |
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 23/33 tarefas. Próxima: TASK-08.01.
+Total: 24/33 tarefas. Próxima: TASK-08.02.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -93,7 +93,7 @@ Depende de fase 05 e infraestrutura da fase 01. Referências: README §10; ARCHI
 
 Depende de fase 05. Referências: README §§7.1, 11; ARCHITECTURE §§5, 7, 9.
 
-- [ ] **TASK-08.01 — Publisher Outbox (P0)** — Integrar publicação dos eventos persistidos, concorrência, confirmação, retry e recuperação conforme arquitetura. Critério: múltiplos publishers, preservação de eventos e identidade estável após falhas.
+- [x] **TASK-08.01 — Publisher Outbox (P0)** — Integrar publicação dos eventos persistidos, concorrência, confirmação, retry e recuperação conforme arquitetura. Critério: múltiplos publishers, preservação de eventos e identidade estável após falhas.
 - [ ] **TASK-08.02 — Worker de referências (P0)** — Reprocessar operações pendentes conforme TTL, backoff e regras de referência aprovadas. Critério: entrega fora de ordem, expiração auditável, concorrência e eventos de resultado.
 
 ## Fase 09 — Observabilidade
@@ -212,3 +212,7 @@ TASK-07.02 - BLOCKED: classificação de falhas, retry de visibilidade com Full 
 TASK-07.02 - DONE: desenvolvedor confirmou testes de recuperação e DLQ.
 
 TASK-08.01 - BLOCKED: publisher com SKIP LOCKED, lotes determinísticos, envio FIFO por aggregateId/eventId, confirmação após SQS, retry persistente sem descarte e shutdown. Typecheck e 51 testes unitários passaram. Teste integrado de publishers concorrentes e recuperação de confirmação perdida bloqueado por EACCES na porta 5433.
+
+TASK-08.01 - DONE: desenvolvedor confirmou teste de publishers concorrentes e recuperação.
+
+TASK-08.02 - BLOCKED: worker de referências pendentes com seleção sem lock, wallet antes de wager, revalidação do estado e agendamento, Full Jitter, TTL e códigos de expiração, eventos atômicos. Typecheck e 52 testes unitários passaram. Teste de entrega fora de ordem, expiração e concorrência bloqueado por EACCES na porta 5433.

@@ -15,7 +15,12 @@ export interface WalletRepository {
   update(wallet: Wallet): Promise<void>;
 }
 
+export interface ReferenceCandidate { id: string; walletId: string; attempts: number; nextAttemptAt?: Date }
+
 export interface WagerTransactionRepository {
+  findPendingReferences(now: Date, expiredBefore: Date, limit: number): Promise<ReferenceCandidate[]>;
+  referenceSchedule(id: string): Promise<ReferenceCandidate | undefined>;
+  scheduleReference(id: string, attempts: number, nextAttemptAt: Date): Promise<void>;
   reserve(transaction: WagerTransaction): Promise<boolean>;
   hasProcessedReversal(referenceId: string): Promise<boolean>;
   findByIdForUpdate(id: string): Promise<WagerTransaction | undefined>;
