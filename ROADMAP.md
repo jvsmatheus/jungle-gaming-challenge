@@ -17,7 +17,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | Fase | Status | Concluídas |
 |---|---|---|
 | 01 - Setup | DONE | 4/4 |
-| 02 — Domínio | PENDING | 0/4 |
+| 02 - Domínio | IN_PROGRESS | 1/4 |
 | 03 — Persistência | PENDING | 0/4 |
 | 04 — Carteiras | PENDING | 0/2 |
 | 05 — Processamento | PENDING | 0/4 |
@@ -28,7 +28,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 4/33 tarefas. Próxima: TASK-02.01.
+Total: 5/33 tarefas. Próxima: TASK-02.02.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -44,7 +44,7 @@ Referências: README §§4, 5; ARCHITECTURE §§1–2, 10; AGENTS §2.
 
 Depende de fase 01. Referências: README §§6–7; ARCHITECTURE §§3, 9; AGENTS §3.
 
-- [ ] **TASK-02.01 — Money (P0)** — Implementar Value Object imutável, representação decimal e validações de moeda, formato, precisão e limites. Critério: operações aritméticas exatas, serialização, entradas inválidas e conflitos de moeda cobertos por testes.
+- [x] **TASK-02.01 — Money (P0)** — Implementar Value Object imutável, representação decimal e validações de moeda, formato, precisão e limites. Critério: operações aritméticas exatas, serialização, entradas inválidas e conflitos de moeda cobertos por testes.
 - [ ] **TASK-02.02 — Wallet e ledger (P0)** — Depende de 02.01. Modelar estado, factories, reidratação e invariantes. Critério: saldo não negativo, versão correta e movimentações com histórico correspondente; testes unitários.
 - [ ] **TASK-02.03 — WagerTransaction (P0)** — Depende de 02.01–02.02. Modelar tipos, estados, referências, resultado e rejeições conforme regras aprovadas. Critério: testes de transições, operações válidas e inválidas, reversões, estados terminais e zero.
 - [ ] **TASK-02.04 — Mensagens e eventos (P0)** — Depende de 02.03. Modelar InboxMessage, OutboxMessage e envelopes versionados dos quatro eventos obrigatórios. Critério: contratos serializáveis, identidades estáveis e testes de lifecycle.
@@ -138,3 +138,5 @@ TASK-01.03 — IN_PROGRESS: desenvolvedor confirmou instalação e smoke tests i
 TASK-01.03 — DONE: desenvolvedor confirmou execução bem-sucedida do provisionamento repetido e da suíte completa (12 testes esperados), incluindo rollback SQL e redrive. Listagem das três filas definitivas confirmada. Typecheck passou nesta sessão; testes de integração executados pelo desenvolvedor devido às restrições locais do agente.
 
 TASK-01.04 — DONE: módulos Wagering, Messaging, Health e Config compostos no AppModule; configuração injetada e validada na inicialização. Typecheck e 8 testes unitários passaram com .env.example. Integrações externas já validadas pelo desenvolvedor na tarefa anterior, não reexecutadas nesta sessão. Sem novas dependências.
+
+TASK-02.01 — DONE: Money imutável com Decimal.js (40 dígitos), validação de escala e moeda usando Intl.supportedValuesOf, limite NUMERIC(20,2), operações e serialização. Typecheck e 14 testes unitários passaram (6 novos de Money). Integrações externas não reexecutadas nesta tarefa.
