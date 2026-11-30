@@ -99,6 +99,7 @@ Estrutura inicial planejada:
 - Optei por NUMERIC(20,2) com moeda separada e conversão por strings entre persistência e Money. O limite positivo representável é 999999999999999999.99; escolhi precisão de 40 dígitos significativos no Decimal.js como margem conservadora para cálculos intermediários, sem ampliar o limite persistido. Optei por validar limites antes da persistência: INVALID_MONEY para entradas acima do limite e BALANCE_LIMIT_EXCEEDED para créditos que ultrapassem o saldo máximo.
 - Optei pela validação estrita de duas casas decimais nos contratos monetários, conforme o desafio. Descartei normalizar entradas com escala inválida para evitar divergências entre HTTP e SQS.
 - Escolhi migrations versionadas e reversíveis, executadas antes das réplicas, sem sincronização automática do schema.
+- Optei por arquivos SQL de subida e descida executados pelo MikroORM, com registro de versões em schema_migrations e transação por execução. Mantive os relacionamentos como identificadores escalares nos modelos, com FKs no PostgreSQL, evitando carregamento implícito de entidades. Não adicionei dependências para migrations.
 
 | Garantia | Mecanismo escolhido |
 |---|---|

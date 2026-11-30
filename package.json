@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "setup:queues": "bun run scripts/setup-queues.ts",
-    "queues:list": "bun run scripts/list-queues.ts"
+    "queues:list": "bun run scripts/list-queues.ts",
+    "migration:up": "bun run scripts/migrate.ts up",
+    "migration:down": "bun run scripts/migrate.ts down"
   },
   "dependencies": {
     "@aws-sdk/client-sqs": "3.1162.0",

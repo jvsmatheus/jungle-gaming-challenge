@@ -28,7 +28,7 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 8/33 tarefas. Próxima: TASK-03.01.
+Total: 9/33 tarefas. Próxima: TASK-03.02.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -53,7 +53,7 @@ Depende de fase 01. Referências: README §§6–7; ARCHITECTURE §§3, 9; AGENT
 
 Depende de fase 02. Referências: README §§5–6, 8, 13; ARCHITECTURE §§4–6.
 
-- [ ] **TASK-03.01 — Modelos e migrations (P0)** — Criar mapeamentos, tabelas, relacionamentos e índices conforme arquitetura; migrations reversíveis. Critério: aplicar e reverter em banco de teste, preservar precisão monetária.
+- [x] **TASK-03.01 — Modelos e migrations (P0)** — Criar mapeamentos, tabelas, relacionamentos e índices conforme arquitetura; migrations reversíveis. Critério: aplicar e reverter em banco de teste, preservar precisão monetária.
 - [ ] **TASK-03.02 — Constraints e imutabilidade (P0)** — Depende de 03.01. Aplicar garantias no schema e privilégios restritos. Critério: testes reais de unicidade, não negatividade, reversões, abertura, ledger imutável e proteção dos estados terminais.
 - [ ] **TASK-03.03 — Repositórios e Unit of Work (P0)** — Depende de 03.01. Implementar contratos e adaptadores, reidratação e contexto transacional isolado. Critério: operações de persistência e rollback comprovadas em PostgreSQL.
 - [ ] **TASK-03.04 — Controle transacional (P0)** — Depende de 03.02–03.03. Validar aquisição de locks, isolamento e retries conforme arquitetura. Critério: testes demonstram ausência de atualizações perdidas e recuperação de falhas transitórias.
@@ -146,3 +146,7 @@ TASK-02.02 — DONE: Wallet e WalletLedgerEntry com factories, abertura positiva
 TASK-02.03 — DONE: WagerTransaction, FailureCode, factories, estados terminais, snapshot, validações de valor/referência e direção do ledger. Typecheck e 29 testes unitários passaram (7 novos). Orquestração, unicidade das reversões, retries e persistência pertencem às fases seguintes. Integrações não reexecutadas.
 
 TASK-02.04 — DONE: InboxMessage, OutboxMessage, IntegrationEvent e quatro eventos obrigatórios com envelopes versionados, MoneyProps, identidade estável e Full Jitter configurável. Typecheck e 33 testes unitários passaram (4 novos). Publicação, persistência e concorrência serão implementadas posteriormente. Integrações não reexecutadas.
+
+TASK-03.01 - BLOCKED: cinco modelos EntitySchema, configuração MikroORM e migration SQL 001 reversível, com chaves primárias, FKs e índices de consulta. Scripts migration:up/down criados; sem novas dependências. Typecheck e 34 testes unitários passaram. Teste de aplicação/reversão em schema isolado e precisão monetária bloqueado por EACCES na conexão PostgreSQL local (porta 5433); aguarda validação do desenvolvedor. Constraints financeiras, unicidade de negócio e privilégios ficam na TASK-03.02.
+
+TASK-03.01 - DONE: desenvolvedor confirmou todos os testes, incluindo aplicação e reversão da migration em schema isolado e precisão monetária. Migration 001 aplicada no banco local; seis tabelas confirmadas, incluindo schema_migrations, com proprietário wager_migrator.
