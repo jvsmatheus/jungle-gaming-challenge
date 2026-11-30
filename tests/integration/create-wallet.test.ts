@@ -7,7 +7,8 @@ import { createOrm, databaseOptions } from "../../src/shared/infrastructure/pers
 import { MikroOrmUnitOfWork } from "../../src/shared/infrastructure/persistence/unit-of-work";
 import { GetWallet } from "../../src/modules/wagering/application/get-wallet";
 import { ProcessWager } from "../../src/modules/wagering/application/process-wager";
-import { WagerController } from "../../src/modules/wagering/presentation/wager.controller";
+import { GetLedger, GetWager } from "../../src/modules/wagering/application/queries";
+import { WagerController, ProviderWagerController } from "../../src/modules/wagering/presentation/wager.controller";
 import { CreateWallet } from "../../src/modules/wagering/application/create-wallet";
 import { WalletController } from "../../src/modules/wagering/presentation/wallet.controller";
 import { WagerTransactionStatus } from "../../src/modules/wagering/domain/wager-transaction";
@@ -34,7 +35,7 @@ test("HTTP wallet and wager contracts preserve balances and idempotency", async 
     });
     orm = await MikroORM.init({ ...databaseOptions(), schema });
     const uow = new MikroOrmUnitOfWork(orm.em);
-    @Module({ controllers: [WalletController, WagerController], providers: [{ provide: CreateWallet, useValue: new CreateWallet(uow) }, { provide: GetWallet, useValue: new GetWallet(uow) }, { provide: ProcessWager, useValue: new ProcessWager(uow) }] })
+    @Module({ controllers: [WalletController, WagerController, ProviderWagerController], providers: [{ provide: CreateWallet, useValue: new CreateWallet(uow) }, { provide: GetWallet, useValue: new GetWallet(uow) }, { provide: ProcessWager, useValue: new ProcessWager(uow) }, { provide: GetLedger, useValue: new GetLedger(uow) }, { provide: GetWager, useValue: new GetWager(uow) }] })
     class TestModule {}
     const app = await NestFactory.create(TestModule, { logger: false });
     try {
@@ -100,6 +101,32 @@ test("HTTP wallet and wager contracts preserve balances and idempotency", async 
       expect((await submit({ ...wagerData, externalTransactionId: "missing-wallet", walletId: crypto.randomUUID() }, "missing-wallet")).status).toBe(404);
       const balance = await fetch(url + "/" + created.id);
       expect(await balance.json()).toMatchObject({ balance: { amount: "75.00" }, version: 2 });
+      const byId = await fetch(wagerUrl + "/" + original.transactionId);
+      expect(byId.status).toBe(200);
+      const byIdBody = await byId.json();
+      expect(byIdBody).toMatchObject({ id: original.transactionId, status: "PROCESSED", money: { amount: "25.00", currency: "BRL" } });
+      const byExternal = await fetch((await app.getUrl()) + "/providers/test/wagering/transactions/bet");
+      expect(byExternal.status).toBe(200);
+      expect(await byExternal.json()).toEqual(byIdBody);
+      expect((await fetch(wagerUrl + "/" + crypto.randomUUID())).status).toBe(404);
+      const ledgerUrl = url + "/" + created.id + "/ledger";
+      const page = await fetch(ledgerUrl + "?limit=1");
+      expect(page.status).toBe(200);
+      const firstPage = await page.json() as { items: { id: string; direction: string }[]; nextCursor: string };
+      expect(firstPage.items).toHaveLength(1);
+      expect(firstPage.items[0]?.direction).toBe("DEBIT");
+      expect(typeof firstPage.nextCursor).toBe("string");
+      const next = await fetch(ledgerUrl + "?limit=1&cursor=" + firstPage.nextCursor);
+      expect(next.status).toBe(200);
+      const secondPage = await next.json() as { items: { id: string; direction: string }[]; nextCursor: string | null };
+      expect(secondPage.items).toHaveLength(1);
+      expect(secondPage.items[0]?.direction).toBe("CREDIT");
+      expect(secondPage.items[0]?.id).not.toBe(firstPage.items[0]?.id);
+      expect(secondPage.nextCursor).toBeNull();
+      const invalidCursor = await fetch(ledgerUrl + "?cursor=invalid");
+      expect(invalidCursor.status).toBe(400);
+      expect(await invalidCursor.json()).toMatchObject({ code: "INVALID_CURSOR" });
+      expect((await fetch(ledgerUrl + "?limit=0")).status).toBe(400);
     } finally { await app.close(); }
   } finally {
     await orm?.close(true);

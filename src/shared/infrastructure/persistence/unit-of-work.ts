@@ -70,6 +70,11 @@ export function createRepositories(em: EntityManager): Repositories {
       },
     },
     ledger: {
+      async list(walletId, limit, cursor) {
+        const where = cursor ? { walletId, $or: [{ createdAt: { $lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { $lt: cursor.id } }] } : { walletId };
+        const rows = await em.find(LedgerEntryRecordSchema, where, { orderBy: { createdAt: "DESC", id: "DESC" }, limit });
+        return rows.map(ledgerMapper.toDomain);
+      },
       async insert(entry) { await em.insert(LedgerEntryRecordSchema, ledgerMapper.toRecord(entry)); },
       async findByTransaction(walletId, transactionId) {
         const row = await em.findOne(LedgerEntryRecordSchema, { walletId, transactionId }, { refresh: true });

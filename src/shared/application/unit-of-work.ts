@@ -23,7 +23,10 @@ export interface WagerTransactionRepository {
   update(transaction: WagerTransaction): Promise<void>;
 }
 
+export interface LedgerCursor { createdAt: Date; id: string }
+
 export interface LedgerRepository {
+  list(walletId: string, limit: number, cursor?: LedgerCursor): Promise<WalletLedgerEntry[]>;
   insert(entry: WalletLedgerEntry): Promise<void>;
   findByTransaction(walletId: string, transactionId: string): Promise<WalletLedgerEntry | undefined>;
 }

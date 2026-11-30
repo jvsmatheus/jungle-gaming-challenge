@@ -310,3 +310,7 @@ Estrutura inicial planejada:
 
 
 - Compatibilidade das dependências, migrations, contratos HTTP e cenários obrigatórios de integração e concorrência do README. Não considero nenhuma garantia implementada ou testada nesta fase.
+
+### Paginação do ledger
+
+- Adotei paginação por chave composta (createdAt, id) em ordem decrescente, com cursor Base64URL vinculado à carteira. Escolhi limite padrão 50 e máximo 100 para limitar o custo das consultas. O cursor é opaco, não constitui autorização e evita duplicações causadas por deslocamento de páginas.

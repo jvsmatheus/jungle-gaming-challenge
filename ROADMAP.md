@@ -21,14 +21,14 @@ Não iniciar diferenciais antes dos requisitos obrigatórios.
 | 03 — Persistência | DONE | 4/4 |
 | 04 — Carteiras | DONE | 2/2 |
 | 05 — Processamento | DONE | 4/4 |
-| 06 — HTTP e consultas | IN_PROGRESS | 0/3 |
+| 06 — HTTP e consultas | IN_PROGRESS | 1/3 |
 | 07 — SQS e Inbox | PENDING | 0/2 |
 | 08 — Outbox e referências | PENDING | 0/2 |
 | 09 — Observabilidade | PENDING | 0/2 |
 | 10 — Validação distribuída | PENDING | 0/4 |
 | 11 — Entrega | PENDING | 0/2 |
 
-Total: 18/33 tarefas. Próxima: TASK-06.01.
+Total: 19/33 tarefas. Próxima: TASK-06.02.
 Planejamento inicial: AGENTS.md e ARCHITECTURE.md concluídos; bootstrap validado.
 
 ## Fase 01 — Setup e validação da stack
@@ -78,7 +78,7 @@ Depende de fase 04. Referências: README §§7–9, 11; ARCHITECTURE §§5–9.
 
 Depende de fase 05. Referências: README §9; ARCHITECTURE §§8, 11.
 
-- [ ] **TASK-06.01 — Submissão HTTP (P0)** — Expor caso de uso financeiro, validação de contratos, Idempotency-Key, mapeamento de erros e ponto de extensão de autenticação. Critério: status e respostas consistentes, sem efeitos em replays/conflitos.
+- [x] **TASK-06.01 — Submissão HTTP (P0)** — Expor caso de uso financeiro, validação de contratos, Idempotency-Key, mapeamento de erros e ponto de extensão de autenticação. Critério: status e respostas consistentes, sem efeitos em replays/conflitos.
 - [ ] **TASK-06.02 — Consultas e paginação (P1)** — Implementar consultas de transação por ID interno e identidade externa e ledger paginado por cursor estável/opaco. Critério: paginação sem duplicação, contratos corretos e erros de recurso inexistente.
 - [ ] **TASK-06.03 — Reconciliação (P0)** — Implementar endpoint e consulta consistente de saldo/ledger. Critério: divergência real sinalizada sem correção automática; ausência de falso positivo sob concorrência.
 
@@ -192,3 +192,7 @@ TASK-05.04 - Correção: reserva SQL respeita schema configurado no ORM quando o
 TASK-05.04 - DONE: desenvolvedor confirmou aprovação do teste de concorrência após correção do schema.
 
 TASK-06.01 - BLOCKED: POST /wagering/transactions com ProcessWager compartilhado, header Idempotency-Key, mapeamento HTTP por estado, filtro global e ponto de extensão AuthGuard (sem autenticação efetiva conforme decisão aprovada). Typecheck e 46 testes unitários passaram. Teste HTTP ampliado para sucesso, replay, conflito, rejeição, pendência e carteira inexistente; integração bloqueada por EACCES na porta 5433.
+
+TASK-06.01 - DONE: desenvolvedor confirmou testes HTTP.
+
+TASK-06.02 - BLOCKED: consultas por ID interno e identidade externa, ledger paginado por cursor Base64URL vinculado à wallet, ordenação createdAt/id, limite padrão 50 e máximo 100. Typecheck e 47 testes unitários passaram. Teste HTTP ampliado com paginação, inexistência e cursor inválido; conexão PostgreSQL bloqueada por EACCES.
