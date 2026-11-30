@@ -244,3 +244,22 @@ TASK-10.04 - BLOCKED: revisão de consistência dos cenários financeiros; acres
 TASK-10.04 - DONE: desenvolvedor confirmou suíte completa de 76 testes e typecheck.
 
 TASK-11.01 - DONE: README complementado com setup, configuração, migrations, filas, exemplos HTTP, testes, réplicas, observabilidade e limitações, preservando especificação original. ARCHITECTURE atualizado para versões, estrutura, métricas e resultados reais. Typecheck, 56 testes unitários e docker compose config --quiet passaram; suíte integrada confirmada pelo desenvolvedor na tarefa anterior e não reexecutada nesta alteração exclusivamente documental.
+TASK-11.02 - BLOCKED: revisão final realizada sem mudanças no código da aplicação. Instalação congelada: Bun 1.4.5, 153 instalações verificadas, sem alterações de lockfile; typecheck, docker compose config --quiet e git diff --check passaram. Suíte final nesta sessão: 56 testes aprovados e 20 integrações bloqueadas por EACCES (PostgreSQL, MiniStack e HTTP local). A suíte de 76 testes já havia sido confirmada pelo desenvolvedor na TASK-10.04, sobre o mesmo código funcional; falta confirmação da última execução integrada.
+
+### Checklist de entrega
+
+| Requisito eliminatório | Evidência revisada |
+|---|---|
+| Dinheiro sem ponto flutuante | Money encapsula Decimal.js; NUMERIC(20,2) e strings; usos de Number limitados a contagem, tempo e configuração. |
+| Saldo não negativo e concorrência | Lock pessimista por wallet, CHECK SQL e teste de duas apostas concorrentes. |
+| Ausência de movimentações duplicadas | Identidades únicas, reserva atômica, snapshots e teste de 50 submissões. |
+| Idempotência persistente | WagerTransaction e Inbox com constraints, sem cache local como garantia. |
+| Múltiplas instâncias | Teste de três processos Bun independentes confirmado pelo desenvolvedor. |
+| Eventos após commit | Outbox transacional e publisher SKIP LOCKED; testes de recuperação confirmados pelo desenvolvedor. |
+| Ledger auditável | Triggers e privilégios de imutabilidade; reconciliação SQL sem alteração financeira. |
+| Integrações reais | PostgreSQL e MiniStack em containers, sem substituir a infraestrutura por mocks. |
+
+- Arquivos sensíveis: .env e node_modules ignorados; somente .env.example versionado. Busca de padrões comuns de tokens e chaves privadas nos arquivos versionados sem correspondências. Não representa auditoria de segurança completa.
+- Limitações conhecidas: autenticação efetiva e diferenciais opcionais não implementados conforme escopo aprovado, entrega de eventos at-least-once, MiniStack não validado contra AWS real, métricas locais por instância e gauges compartilhados, ausência de teste de carga e validação de produção.
+- Nenhum requisito eliminatório identificado como não atendido na revisão estática e nos resultados locais anteriormente confirmados. A consistência entre tabelas depende da unidade transacional e é verificada por reconciliação; não há correção automática.
+- Não realizados commit, push, alteração de branch ou limpeza de dados pelo agente.
