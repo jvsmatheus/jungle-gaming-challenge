@@ -6,8 +6,54 @@ import { CreateWallet } from "../../src/modules/wagering/application/create-wall
 import { ProcessWager } from "../../src/modules/wagering/application/process-wager";
 import { FailureCode } from "../../src/modules/wagering/domain/failure-code";
 import { WagerTransactionStatus } from "../../src/modules/wagering/domain/wager-transaction";
+import { fileURLToPath } from "node:url";
 import { loadEnvironment } from "../../src/config/environment";
 
+type Submission = { payload: unknown; key: string };
+type WagerResult = Awaited<ReturnType<ProcessWager["execute"]>>;
+
+async function acrossProcesses(schema: string, batches: Submission[][]): Promise<WagerResult[]> {
+  const children = batches.map(() => Bun.spawn([process.execPath, fileURLToPath(new URL("../fixtures/concurrency-process.ts", import.meta.url)), schema], { stdin: "pipe", stdout: "pipe", stderr: "pipe" }));
+  const timeout = setTimeout(() => { for (const child of children) if (child.exitCode === null) child.kill(); }, 15000);
+  const errors = children.map(child => new Response(child.stderr).text());
+  const readers = children.map(child => child.stdout.getReader());
+  const decoders = children.map(() => new TextDecoder());
+  const buffers = children.map(() => "");
+  try {
+    await Promise.all(readers.map(async (reader, i) => {
+      while (!buffers[i].includes("\n")) {
+        const chunk = await reader.read();
+        if (chunk.done) throw new Error("Processo encerrou antes da barreira");
+        buffers[i] += decoders[i].decode(chunk.value, { stream: true });
+      }
+      const line = buffers[i].slice(0, buffers[i].indexOf("\n")).trim();
+      if (line !== "READY") throw new Error("Barreira inválida");
+      buffers[i] = buffers[i].slice(buffers[i].indexOf("\n") + 1);
+    }));
+    for (let i = 0; i < children.length; i++) {
+      children[i].stdin.write(JSON.stringify(batches[i]));
+      children[i].stdin.end();
+    }
+    const outcomes = await Promise.all(readers.map(async (reader, i) => {
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffers[i] += decoders[i].decode(chunk.value, { stream: true });
+      }
+      buffers[i] += decoders[i].decode();
+      const code = await children[i].exited;
+      if (code !== 0) throw new Error("Processo de teste falhou: " + await errors[i]);
+      return JSON.parse(buffers[i].trim()) as { pid: number; results: WagerResult[] };
+    }));
+    expect(new Set(outcomes.map(outcome => outcome.pid)).size).toBe(3);
+    return outcomes.flatMap(outcome => outcome.results);
+  } finally {
+    clearTimeout(timeout);
+    for (const child of children) if (child.exitCode === null) child.kill();
+    await Promise.all(children.map(child => child.exited));
+    for (const reader of readers) reader.releaseLock();
+  }
+}
 test("concurrent wagers preserve funds, ledger, original snapshots and event uniqueness", async () => {
   const config = loadEnvironment();
   if (!["localhost", "127.0.0.1", "postgres"].includes(config.database.host)) throw new Error("Banco não local");
@@ -39,19 +85,19 @@ test("concurrent wagers preserve funds, ledger, original snapshots and event uni
     });
     const a = request(wallet, "bet-a", "80.00");
     const b = request(wallet, "bet-b", "80.00");
-    const disputed = await Promise.all([processors[0].execute(a, "a"), processors[1].execute(b, "b")]);
+    const disputed = await acrossProcesses(schema, [[{ payload: a, key: "a" }], [{ payload: b, key: "b" }], []]);
     expect(disputed.filter(r => r.status === WagerTransactionStatus.Processed)).toHaveLength(1);
     expect(disputed.filter(r => r.status === WagerTransactionStatus.Rejected)).toHaveLength(1);
     expect(disputed.find(r => r.status === WagerTransactionStatus.Rejected)?.failureCode).toBe(FailureCode.InsufficientFunds);
     const duplicate = request(other, "duplicate", "25.00");
-    const replays = await Promise.all(Array.from({ length: 12 }, (_, i) => processors[i % processors.length].execute(duplicate, "duplicate")));
+    const replays = await acrossProcesses(schema, [17, 17, 16].map(count => Array.from({ length: count }, () => ({ payload: duplicate, key: "duplicate" }))));
+    expect(replays).toHaveLength(50);
     expect(replays.filter(r => !r.idempotentReplay)).toHaveLength(1);
     expect(new Set(replays.map(r => r.transactionId)).size).toBe(1);
     expect(replays.every(r => r.status === WagerTransactionStatus.Processed && r.balance?.amount === "75.00")).toBe(true);
     await Promise.all([
       ...Array.from({ length: 10 }, (_, i) => units[i % units.length].execute(async repos => { expect((await repos.wallets.reconcile(wallet.id))?.consistent).toBe(true); })),
-      processors[0].execute(request(wallet, "credit-a", "10.00", "WIN"), "credit-a"),
-      processors[2].execute(request(other, "credit-b", "5.00", "WIN"), "credit-b"),
+      acrossProcesses(schema, [[{ payload: request(wallet, "credit-a", "10.00", "WIN"), key: "credit-a" }], [{ payload: request(other, "credit-b", "5.00", "WIN"), key: "credit-b" }], []]),
     ]);
     const historical = await processors[1].execute(duplicate, "duplicate");
     expect(historical).toMatchObject({ balance: { amount: "75.00" }, idempotentReplay: true });
@@ -76,4 +122,4 @@ test("concurrent wagers preserve funds, ledger, original snapshots and event uni
     try { await admin.em.fork().execute(`drop schema if exists ${schema} cascade`); }
     finally { await admin.close(true); }
   }
-}, 30_000);
+}, 60_000);
